@@ -12,6 +12,7 @@ import type { PlaylistService } from '@/lib/services/playlistService'
 import { playlistService as playlistServiceInstance } from '@/lib/services/playlistService'
 import type { TrackService } from '@/lib/services/trackService'
 import { trackService as trackServiceInstance } from '@/lib/services/trackService'
+import { importTitle } from '@/lib/utils/importTitle'
 import log from '@/utils/log'
 import { parseDurationString } from '@/utils/time'
 
@@ -87,12 +88,21 @@ export class SyncExternalPlaylistFacade {
 				const artistsMap = artistsMapResult.value
 
 				// 2. 创建 Tracks
+				const videoTitles = new Map<string, string>()
+
 				const trackPayloads = validMatches.map((match) => {
 					const video = match.matchedVideo!
 					const artistId = artistsMap.get(String(video.mid))?.id
 
+					const { title, videoTitle } = importTitle(
+						match.track.title,
+						video.title,
+					)
+
+					videoTitles.set(video.bvid, videoTitle)
+
 					return {
-						title: video.title.replace(/<em[^>]*>|<\/em>/g, ''), // 去除高亮标签
+						title,
 						source: 'bilibili' as const,
 						bilibiliMetadata: {
 							bvid: video.bvid,
@@ -111,6 +121,7 @@ export class SyncExternalPlaylistFacade {
 				const tracksResult = await trackSvc.findOrCreateManyTracks(
 					trackPayloads,
 					'bilibili',
+					videoTitles,
 				)
 
 				if (tracksResult.isErr()) throw tracksResult.error

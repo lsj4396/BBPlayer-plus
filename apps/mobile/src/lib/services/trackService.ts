@@ -505,6 +505,7 @@ export class TrackService {
 	public findOrCreateManyTracks(
 		payloads: CreateTrackPayload[],
 		source: Track['source'],
+		videoTitles?: ReadonlyMap<string, string>,
 	): ResultAsync<Map<string, number>, ServiceError | DatabaseError> {
 		if (payloads.length === 0) {
 			return okAsync(new Map<string, number>())
@@ -579,9 +580,36 @@ export class TrackService {
 							columns: {
 								id: true,
 								uniqueKey: true,
+								title: true,
 							},
 						}),
 				)
+
+				// 同一 BV 在多个歌单中共用曲目。仅在重导时修复仍使用视频标题的旧记录。
+				if (videoTitles) {
+					for (const row of allTracks) {
+						const payload = uniquePayloadsMap.get(row.uniqueKey)?.payload
+
+						if (payload?.source !== 'bilibili' || payload.title === row.title)
+							continue
+
+						if (
+							videoTitles.get(payload.bilibiliMetadata.bvid) !==
+							row.title.trim()
+						)
+							continue
+						// oxlint-disable-next-line no-await-in-loop
+						await this.db
+							.update(schema.tracks)
+							.set({ title: payload.title })
+							.where(
+								and(
+									eq(schema.tracks.id, row.id),
+									eq(schema.tracks.title, row.title),
+								),
+							)
+					}
+				}
 
 				const finalUniqueKeyToIdMap = new Map(
 					allTracks.map((t) => [t.uniqueKey, t.id]),

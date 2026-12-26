@@ -78,6 +78,8 @@ interface BilibiliHistoryVideo {
  * 通过details接口获取的视频完整信息
  */
 interface BilibiliVideoDetails {
+	tname?: string
+	stat?: { view: number; favorite: number; like: number; coin: number }
 	aid: number
 	bvid: string
 	title: string

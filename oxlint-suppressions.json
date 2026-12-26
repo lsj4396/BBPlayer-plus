@@ -205,11 +205,6 @@
       "count": 1
     }
   },
-  "apps/mobile/src/app/settings/account.tsx": {
-    "anti-slop/require-safety-comment-for-type-assertion": {
-      "count": 1
-    }
-  },
   "apps/mobile/src/app/share/playlist.tsx": {
     "anti-slop/no-runtime-typeof": {
       "count": 2

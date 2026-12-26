@@ -8,6 +8,8 @@
 		"packages/*/example"
 	],
 	"scripts": {
+		"desktop:build": "node apps/desktop/build.mjs",
+		"desktop:win": "pnpm desktop:build && powershell.exe -NoProfile -ExecutionPolicy Bypass -File apps/desktop/package.ps1",
 		"check:deps": "syncpack lint --dependency-types dev,prod,peer,overrides",
 		"fix:deps": "syncpack fix --dependency-types dev,prod,peer,overrides",
 		"format": "oxfmt --write .",

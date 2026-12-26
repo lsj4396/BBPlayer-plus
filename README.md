@@ -1,3 +1,17 @@
+# BBPlayer Plus
+
+本仓库基于 [BBPlayer](https://github.com/bbplayer-app/BBPlayer) 的 `dev` 分支（`881d9244`）二次开发，沿用 MIT 许可。下方原项目的下载徽章、反馈、捐赠和更新链接均指向上游，不包含本仓库的修改。
+
+## 本分支的变化
+
+- Android 导入网易云和 QQ 音乐歌单时优先保存原歌名。重复导入会更新仍与视频标题相同的旧记录。相同 BV 的非分 P 曲目在不同本地歌单共享一条记录。
+- Android 搜索页和 Windows 侧栏新增热门歌曲榜，支持按 7 天或 30 天内的投稿筛选。使用音乐区榜单与本机缓存，对累计播放、收藏、点赞和投币进行加权排名。
+- 新增 [Windows x64 桌面端](./apps/desktop/README.md)，支持歌单导入复核、播放队列、逐字歌词、播客字幕、缓存、WebDAV 备份和共享歌单。桌面端仍在开发，原生功能差异和打包方法见桌面端说明。
+
+从仓库根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm desktop:win`，然后打开 `apps/desktop/out/BBPlayer-win-x64/BBPlayer.exe`。
+
+## 上游项目说明
+
 <div align="center">
 
 <img src="./assets/brand/banner/readme-banner.jpg" alt="BBPlayer：B 站上想听的，值得一个专门的播放器" />

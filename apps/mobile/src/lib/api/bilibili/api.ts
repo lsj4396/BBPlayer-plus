@@ -106,7 +106,7 @@ export class BilibiliApi {
 			.get<{
 				list: BilibiliVideoDetails[]
 			} | null>({
-				endpoint: `/x/web-interface/ranking/v2?rid=${partition}`,
+				endpoint: `/x/web-interface/ranking/v2?rid=${partition}&type=all`,
 				signal,
 			})
 			.map((response) => response?.list ?? [])

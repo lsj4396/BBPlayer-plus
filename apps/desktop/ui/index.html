@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.hdslb.com https://*.music.126.net https://*.gtimg.cn https://*.qq.com; media-src bbmedia:"
+		/>
+		<title>BBPlayer</title>
+		<link
+			rel="stylesheet"
+			href="theme.css"
+		/>
+	</head>
+	<body>
+		<aside>
+			<h2><img src="icon.png" /> BBPlayer</h2>
+			<nav id="nav"></nav>
+			<section class="tools">我的歌单 <button id="new">＋</button></section>
+			<nav id="lists"></nav>
+		</aside>
+		<main>
+			<header>
+				<form id="search">
+					<input
+						id="keyword"
+						placeholder="搜索音乐、BV / AV 号或粘贴 B 站链接"
+						required
+					/><button>搜索</button>
+				</form>
+				<button id="import">导入歌单</button
+				><button id="account">登录 B 站</button
+				><button id="settings">设置</button>
+			</header>
+			<div id="view"></div>
+		</main>
+		<section id="panel">
+			<div id="now"></div>
+			<div class="tabs">
+				<button data-pane="歌词">歌词</button
+				><button data-pane="播客">播客</button
+				><button data-pane="评论">评论</button>
+			</div>
+			<div id="pane"></div>
+		</section>
+		<footer>
+			<div id="mini"></div>
+			<div id="center">
+				<div class="controls">
+					<button id="mode">顺序</button><button id="back">−15</button
+					><button id="prev">❙◀</button
+					><button
+						class="primary"
+						id="play"
+					>
+						▶</button
+					><button id="next">▶❙</button><button id="forward">+15</button
+					><select id="rate"></select>
+				</div>
+				<div class="controls">
+					<small id="at">0:00</small
+					><input
+						id="seek"
+						type="range"
+						min="0"
+						max="1"
+						step=".1"
+						value="0"
+						aria-label="播放位置"
+					/><small id="end">0:00</small>
+				</div>
+			</div>
+			<div class="controls">
+				<input
+					aria-label="音量"
+					type="range"
+					id="volume"
+					min="0"
+					max="1"
+					step=".01"
+				/><button id="queue">队列</button>
+			</div>
+		</footer>
+		<dialog>
+			<form id="modal">
+				<h2 id="heading"></h2>
+				<div id="fields"></div>
+				<section class="tools">
+					<button
+						type="button"
+						id="dismiss"
+					>
+						取消</button
+					><button class="primary">确定</button>
+				</section>
+			</form>
+		</dialog>
+		<div
+			id="toast"
+			hidden
+		></div>
+		<script src="app.js"></script>
+	</body>
+</html>

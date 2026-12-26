@@ -20,6 +20,7 @@ import IconButton from '@/components/common/IconButton'
 import { PlaylistHeader } from '@/features/playlist/remote/components/PlaylistHeader'
 import { PlaylistPageSkeleton } from '@/features/playlist/skeletons/PlaylistSkeleton'
 import { playlistKeys } from '@/hooks/queries/db/playlist'
+import { trackKeys } from '@/hooks/queries/db/track'
 import { useExternalPlaylist } from '@/hooks/queries/external-playlist/useExternalPlaylist'
 import usePreventRemove from '@/hooks/router/usePreventRemove'
 import { useScreenTransitionReady } from '@/hooks/router/useScreenTransitionReady'
@@ -297,9 +298,10 @@ const ExternalPlaylistSyncPageInner = () => {
 					toast.error(`保存失败: ${saveResult.error.message}`)
 				} else {
 					toast.success('歌单已保存到本地')
-					await queryClient.invalidateQueries({
-						queryKey: playlistKeys.playlistLists(),
-					})
+					await Promise.all([
+						queryClient.invalidateQueries({ queryKey: playlistKeys.all }),
+						queryClient.invalidateQueries({ queryKey: trackKeys.all }),
+					])
 					clearSession()
 					const playlistId = saveResult.value
 					useModalStore

@@ -1,0 +1,21 @@
+param([string]$Archive)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+$version = '45.8.2'
+$out = Join-Path $PSScriptRoot 'out'
+$target = Join-Path $out 'BBPlayer-win-x64'
+New-Item -ItemType Directory -Path $out -Force | Out-Null
+if (!$Archive) {
+    $name = "electron-v$version-win32-x64.zip"
+    $Archive = Join-Path $out $name
+    if (!(Test-Path -LiteralPath $Archive)) {
+        curl.exe -fL --retry 3 "https://github.com/electron/electron/releases/download/v$version/$name" -o $Archive
+        if ($LASTEXITCODE) { throw 'Electron download failed' }
+    }
+}
+if ((Get-FileHash -LiteralPath $Archive).Hash -ne '995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3') { throw 'Invalid Electron archive' }
+Expand-Archive -LiteralPath $Archive -DestinationPath $target -Force
+Move-Item -LiteralPath "$target\electron.exe" -Destination "$target\BBPlayer.exe" -Force
+New-Item -ItemType Directory -Path "$target\resources\app" -Force | Out-Null
+Copy-Item -Path ".\dist\*" -Destination "$target\resources\app" -Recurse -Force
+Write-Output "$target\BBPlayer.exe"

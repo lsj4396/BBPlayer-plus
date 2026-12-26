@@ -21,6 +21,7 @@ import { Searchbar, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
+import Button from '@/components/common/Button'
 import { alert } from '@/components/modals/AlertModal'
 import NativeTabPage from '@/components/NativeTabPage'
 import SkinAppbarBackground from '@/components/navigation/SkinAppbarBackground'
@@ -285,6 +286,14 @@ function SearchPageContent() {
 				) : (
 					<>
 						<YearInReviewBanner screen='home' />
+						{!searchFocused && (
+							<Button
+								mode='contained-tonal'
+								onPress={() => router.push('/music-chart')}
+							>
+								热门歌曲榜
+							</Button>
+						)}
 						<SearchHistory
 							searchHistory={searchHistory}
 							onHistoryPress={handleHistoryPress}
