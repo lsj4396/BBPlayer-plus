@@ -1,4 +1,12 @@
+import {
+	selectSubtitle,
+	subtitleLabel,
+	subtitleLines,
+	subtitlesToLrc,
+} from '@/features/player/utils/subtitles'
 import { importTitle } from '@/lib/utils/importTitle'
+import { listQueue, nextQueue } from '@/lib/utils/listQueue'
+import { searchNames } from '@/lib/utils/musicRank'
 import {
 	rankMusic,
 	chartNote,
@@ -9,9 +17,14 @@ import {
 } from '@/lib/utils/musicRank'
 
 import { parseAndMergeLyrics } from '../../../packages/splash/src/index'
+import { version as appVersion } from '../package.json'
 
-import {selectSubtitle,subtitleLabel,subtitleLines,subtitlesToLrc} from '@/features/player/utils/subtitles'
-import {cachedLyrics, matchingSongs, exactLyrics, usableLines} from './lyrics.mjs'
+import {
+	cachedLyrics,
+	matchingSongs,
+	exactLyrics,
+	usableLines,
+} from './lyrics.mjs'
 
 const $ = (id) => document.getElementById(id)
 const { call, onEvent } = window.player
@@ -27,7 +40,7 @@ const time = (s) =>
 	Math.floor((s || 0) / 60) +
 	':' +
 	String(Math.floor((s || 0) % 60)).padStart(2, '0')
-const key = (t) => t.bvid + ':' + (t.part || 1)
+const key = (t) => (t.bvid ? t.bvid + ':' + (t.part || 1) : t.song.key)
 const unique = (items) =>
 	Array.from(new Map(items.map((t) => [key(t), t])).values())
 const art = (t) =>
@@ -101,6 +114,7 @@ function ask(title, html) {
 }
 const button = (text, handler, cls = '') => {
 	const b = document.createElement('button')
+	b.type = 'button'
 	b.textContent = text
 	b.className = cls
 	b.onclick = handler
@@ -190,6 +204,14 @@ const sections = {
 			['自建歌单', playlists],
 		],
 	],
+	settings: [
+		'设置',
+		'M12 3v2m0 14v2M3 12h2m14 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0m4 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+		['通用', '均衡器', '数据与备份', '关于'].map((label, i) => [
+			label,
+			() => settings(i),
+		]),
+	],
 }
 const visits = []
 let cursor = -1
@@ -201,6 +223,7 @@ function movePage(direction) {
 }
 function page(title, section, tab, render, ...args) {
 	const last = visits[cursor]
+	if (last?.render === search) void call('cancelSearch')
 	if (
 		last?.render !== render ||
 		args.length !== last.args.length ||
@@ -410,6 +433,7 @@ async function add(items) {
 	const seen = new Set(list.items.map(key))
 	list.items.push(...unique(items).filter((t) => !seen.has(key(t))))
 	save()
+	refreshButtons()
 	toast('已添加 ' + (list.items.length - old) + ' 首，自动跳过重复曲目')
 	if (list === currentList) listPage(list)
 }
@@ -487,7 +511,7 @@ function chartHeader() {
 	const head = document.createElement('div')
 	head.className = 'chart-grid chart-head'
 	head.innerHTML =
-		'<span></span><span>排名</span><span class="track-label">歌曲 / UP 主</span><span class="metric">播放量</span><span class="metric">收藏量</span><span>综合分</span><span></span>'
+		'<span></span><span>排名</span><span class="track-label">歌曲 / UP 主</span><span class="metric">播放量</span><span class="metric">收藏量</span><span>综合分</span><span></span><span></span>'
 	view.append(head)
 }
 
@@ -522,6 +546,162 @@ function chartRow(t, index) {
 	)
 }
 
+const states = new Map()
+const icons = {
+	heart:
+		'M20 5a5.4 5.4 0 0 0-8 1 5.4 5.4 0 0 0-8-1c-4 4-1 9 8 16 9-7 12-12 8-16Z',
+	like: 'M7 21H3V10h4zm0-11 5-8c3 0 3 3 2 7h5q3 0 2 4l-2 6q-.5 2-3 2H7',
+	next: 'M3 5h17M3 11h9M3 17h7m5-6 6 5-6 5z',
+	download: 'M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4',
+	ready: 'M4 12l6 6L21 6',
+	pending: 'M12 3a9 9 0 1 1-9 9',
+	failed: 'M12 4v10m0 5v1M3 21h18L12 2z',
+	add: 'M12 4v16M4 12h16',
+}
+function paint(el, icon, label, active = false, disabled = false) {
+	el.title = label
+	el.setAttribute('aria-label', label)
+	el.disabled = disabled
+	el.dataset.icon = icon
+	el.classList.toggle('chosen', active)
+	el.innerHTML =
+		'<svg viewBox="0 0 24 24"><path d="' + icons[icon] + '"/></svg>'
+}
+function refreshButtons() {
+	const liked = new Set(db.lists[0].items.map(key)),
+		downloaded = new Set(db.downloads.map(key))
+	for (const el of document.querySelectorAll('[data-action]')) {
+		const item = el.dataset.item
+		if (el.dataset.action === 'heart') {
+			paint(
+				el,
+				'heart',
+				liked.has(item) ? '取消收藏' : '收藏到我喜欢',
+				liked.has(item),
+			)
+			el.setAttribute('aria-pressed', String(liked.has(item)))
+		} else {
+			const state = downloaded.has(item)
+				? 'ready'
+				: states.get(item) || 'download'
+			paint(
+				el,
+				state,
+				{
+					ready: '已下载',
+					pending: '下载中',
+					failed: '下载失败，重试',
+					download: '下载',
+				}[state],
+				state === 'ready',
+				state === 'pending' || state === 'ready',
+			)
+		}
+	}
+}
+function insertNext(t) {
+	if (current && key(current) === key(t)) return toast('正在播放这首歌')
+	const result = nextQueue(db.queue, current ? db.index : -1, t, key)
+	db.queue = result.queue
+	db.index = result.index
+	save()
+	if (visits[cursor]?.render === queuePage) queuePage()
+	toast('已安排下一首播放')
+}
+function toggleHeart(t) {
+	const list = db.lists[0]
+	const index = list.items.findIndex((item) => key(item) === key(t))
+	if (index < 0) list.items.push(t)
+	else list.items.splice(index, 1)
+	save()
+	if (list === currentList) listPage(list)
+	refreshButtons()
+	toast(index < 0 ? '已添加到我喜欢' : '已取消收藏')
+}
+function quick(t, player = false) {
+	const group = document.createElement('span')
+	group.className = 'quick'
+	for (const action of player
+		? ['heart', 'download']
+		: ['heart', 'next', 'download']) {
+		const el = button('', async (event) => {
+			event.stopPropagation()
+			if (el.disabled) return
+			el.disabled = true
+			try {
+				const item = await resolvedTrack(t)
+				if (!item) return
+				if (action === 'heart') toggleHeart(item)
+				else if (action === 'next') insertNext(item)
+				else await cacheOne(item)
+			} finally {
+				el.disabled = false
+				refreshButtons()
+			}
+		})
+		if (action === 'next') paint(el, 'next', '下一首播放')
+		else {
+			el.dataset.item = key(t)
+			if (t.song) el.dataset.external = songKey(t.song)
+			el.dataset.action = action
+		}
+		group.append(el)
+	}
+	return group
+}
+async function cacheOne(t) {
+	const id = key(t)
+	if (
+		states.get(id) === 'pending' ||
+		db.downloads.some((item) => key(item) === id)
+	)
+		return true
+	states.set(id, 'pending')
+	refreshButtons()
+	try {
+		await call('download', t, db.quality)
+		db.downloads = unique([...db.downloads, t])
+		states.delete(id)
+		save()
+		if (visits[cursor]?.render === downloads) void downloads()
+		toast('已下载到本地音乐')
+		return true
+	} catch (err) {
+		states.set(id, 'failed')
+		toast(err)
+		return false
+	} finally {
+		refreshButtons()
+	}
+}
+async function setupLike(t, el) {
+	if (!user || !t.bvid) {
+		paint(el, 'like', '请先登录 B 站后点赞', false, true)
+		return
+	}
+	paint(el, 'like', '正在读取点赞状态', false, true)
+	try {
+		let liked = await call('liked', t.bvid)
+		const update = () =>
+			paint(el, 'like', liked ? '取消点赞' : 'B 站点赞', liked)
+		update()
+		el.onclick = async () => {
+			el.disabled = true
+			try {
+				await call('like', t.bvid, !liked)
+				liked = !liked
+				toast(liked ? '已点赞' : '已取消点赞')
+			} catch (err) {
+				toast(err)
+			} finally {
+				update()
+			}
+		}
+	} catch {
+		paint(el, 'like', '重新获取点赞状态')
+		el.onclick = () => setupLike(t, el)
+	}
+}
 function showRows(items, options = {}) {
 	visible = items
 	const { list, offline, rank } = options
@@ -538,12 +718,18 @@ function showRows(items, options = {}) {
 		button('加入歌单', () => add(batch())),
 		button('缓存', () => download(batch())),
 		button('加入队列', () => {
-			db.queue.push(...batch())
+			db.queue = listQueue(
+				[...db.queue, ...batch()],
+				current ?? batch()[0],
+				key,
+			)
 			save()
 			toast('已加入队列')
 		}),
 	)
-	if (user) actions.append(button('同步收藏', () => favorite(batch())))
+	if (options.queue && items.some((t) => t.song)) {
+		for (const b of Array.from(actions.children).slice(1)) b.remove()
+	} else if (user) actions.append(button('同步收藏', () => favorite(batch())))
 	if (list)
 		actions.append(
 			button('移除选中', async () => {
@@ -598,9 +784,19 @@ function showRows(items, options = {}) {
 			.filter(Boolean)
 			.join(' · ')
 		title.onclick = () => playSet(items, i)
-		el.append(button('···', () => trackMenu(t, i, items, options)))
+		el.append(
+			quick(t),
+			button('···', async () => {
+				const track = await resolvedTrack(t)
+				if (track) void trackMenu(track, i, items, options)
+			}),
+		)
 		if (offline)
-			el.append(button('导出', () => call('export', t, cachedLyrics(t,db.lyrics[key(t)])?.lrc)))
+			el.append(
+				button('导出', () =>
+					call('export', t, cachedLyrics(t, db.lyrics[key(t)])?.lrc),
+				),
+			)
 		if (list) {
 			el.draggable = true
 			el.ondragstart = (e) =>
@@ -617,6 +813,7 @@ function showRows(items, options = {}) {
 		}
 		view.append(el)
 	})
+	refreshButtons()
 }
 async function trackMenu(t, i, items, { list, offline, queue }) {
 	const options = {
@@ -657,14 +854,13 @@ async function trackMenu(t, i, items, { list, offline, queue }) {
 		case 'like':
 		case 'unlike':
 			await call('like', t.bvid, r.action === 'like')
+			if (current?.bvid === t.bvid) void setupLike(current, $('thumb'))
 			return toast('已更新')
 		case 'erase':
 			await call('remove', t)
 			return downloads()
 		case 'next':
-			db.queue.splice(db.index + 1, 0, t)
-			save()
-			return toast('已添加到下一首')
+			return insertNext(t)
 		case 'remove':
 			db.queue.splice(i, 1)
 			if (i < db.index) db.index--
@@ -720,48 +916,111 @@ function chartTabs(active) {
 	}
 	view.append(tabs)
 }
-let matchRequest = 0
 const selectedVersions = new Map()
-async function chooseChartTrack(song, action, label) {
-	const id = viewId,
-		request = ++matchRequest
-	const songKey = JSON.stringify([song.title, song.artists, song.duration])
-	const before = song.artists.join(' / ')
-	let track = selectedVersions.get(songKey)
-	try {
-		if (!track || action === 'choose') {
-			label.textContent = '正在匹配 B 站…'
-			const choices = await call('chartMatches', song)
-			if (id !== viewId || request !== matchRequest) return
-			if (action === 'choose' || !choices[0].score) {
-				const answer = await ask(
-					'选择 B 站音源',
-					select(
-						esc(song.title),
-						'index',
-						Object.fromEntries(
-							choices.map(({ track: t, author }, i) => [
-								i,
-								time(t.duration) + ' · ' + t.videoTitle + ' · ' + author,
-							]),
-						),
-						0,
-					),
-				)
-				if (!answer || id !== viewId || request !== matchRequest) return
-				track = choices[answer.index].track
-			} else track = choices[0].track
-			selectedVersions.set(songKey, track)
+const songKey = (s) => s.key || JSON.stringify([s.title, s.artists, s.duration])
+function virtual(song) {
+	const id = songKey(song)
+	return (
+		song.video ||
+		selectedVersions.get(id) || {
+			song: { ...song, key: id },
+			title: song.title,
+			artist: song.artists.join(' / '),
+			cover: song.coverUrl,
+			duration: song.duration / 1000,
 		}
-		if (action === 'add') await add([track])
-		else await playSet([track])
-	} catch (error) {
-		if (id === viewId && request === matchRequest) toast(error)
-	} finally {
-		label.textContent = before
-	}
+	)
 }
-
+async function resolvedTrack(item, choose = false, automatic = false) {
+	if (item.bvid) return item
+	const song = item.song
+	const id = songKey(song)
+	if (!choose && selectedVersions.has(id)) return selectedVersions.get(id)
+	const choices = await call('chartMatches', song)
+	if (!choices.length) {
+		if (!automatic) toast('暂未找到可用的 B 站音源')
+		return
+	}
+	let selected = choices[0]
+	if (choose || !selected?.score) {
+		if (automatic) return
+		const answer = await ask(
+			'选择 B 站音源',
+			select(
+				esc(song.title),
+				'index',
+				choices.map(
+					({ track: t, author }) =>
+						time(t.duration) + ' · ' + t.videoTitle + ' · ' + author,
+				),
+				0,
+			),
+		)
+		if (!answer) return
+		selected = choices[answer.index]
+	}
+	const track = { ...selected.track, external: true }
+	selectedVersions.set(id, track)
+	for (const el of document.querySelectorAll('[data-external]'))
+		if (el.dataset.external === id) el.dataset.item = key(track)
+	refreshButtons()
+	return track
+}
+function songRows(songs) {
+	for (const song of songs) {
+		const row = document.createElement('div')
+		row.className = 'row platform-song'
+		const label = document.createElement('small')
+		const caption = [
+			searchNames[song.source],
+			song.artists.join(' / '),
+			song.album,
+		]
+			.filter(Boolean)
+			.join(' · ')
+		label.textContent = caption
+		const choose = async (force = false) => {
+			const id = viewId
+			label.textContent = '正在匹配 B 站…'
+			try {
+				const track = await resolvedTrack(
+					force ? { song } : virtual(song),
+					force,
+				)
+				if (!track || id !== viewId) return
+				const items = songs.map(virtual)
+				await playSet(items, songs.indexOf(song))
+			} finally {
+				label.textContent = caption
+			}
+		}
+		const info = button('', () => choose(), 'grow')
+		info.innerHTML = '<b>' + esc(song.title) + '</b>'
+		info.append(label)
+		info.title = caption
+		row.innerHTML =
+			'<span class="place">' +
+			String(song.rank).padStart(2, '0') +
+			'</span>' +
+			art({ cover: song.coverUrl })
+		const dur = document.createElement('small')
+		dur.textContent = time(Math.floor(song.duration / 1000))
+		row.append(info, dur)
+		if (!song.video) row.append(button('选版本', () => choose(true)))
+		const q = quick(virtual(song))
+		for (const el of q.querySelectorAll('[data-action]'))
+			el.dataset.external = songKey(song)
+		row.append(
+			q,
+			button('···', async () => {
+				const track = await resolvedTrack(virtual(song))
+				if (track) await trackMenu(track, 0, [track], {})
+			}),
+		)
+		view.append(row)
+	}
+	refreshButtons()
+}
 async function showPlatform(source, refresh = false) {
 	const bar = page('', 'library', 0, showPlatform, source),
 		id = viewId
@@ -786,39 +1045,7 @@ async function showPlatform(source, refresh = false) {
 			toast('本机缓存空间不足')
 		}
 		status.textContent = platformStatus(snapshot) + ' · 点击歌曲匹配 B 站音源'
-		for (const song of snapshot.items) {
-			const row = document.createElement('div')
-			row.className = 'row platform-song'
-			const info = button(
-				'',
-				() => chooseChartTrack(song, 'play', label),
-				'grow',
-			)
-			const label = document.createElement('small')
-			label.textContent = song.artists.join(' / ')
-			info.innerHTML = '<b>' + esc(song.title) + '</b>'
-			info.append(label)
-			info.title = [song.title, label.textContent, song.album]
-				.filter(Boolean)
-				.join(' · ')
-			row.innerHTML =
-				'<span class="place' +
-				(song.rank <= 3 ? ' leader' : '') +
-				'">' +
-				String(song.rank).padStart(2, '0') +
-				'</span>' +
-				art({ cover: song.coverUrl })
-			const duration = document.createElement('small')
-			duration.textContent = time(Math.floor(song.duration / 1000))
-			row.append(
-				info,
-				duration,
-				button('选版本', () => chooseChartTrack(song, 'choose', label)),
-				button('＋', () => chooseChartTrack(song, 'add', label)),
-			)
-			row.lastElementChild.title = '匹配并加入歌单'
-			view.append(row)
-		}
+		songRows(snapshot.items)
 	} catch (error) {
 		if (id === viewId) {
 			status.textContent = '暂时无法读取此榜单，请稍后刷新。'
@@ -874,16 +1101,84 @@ async function showChart(days = 7, refresh = false) {
 		toast(err)
 	}
 }
-async function search(q, n = 1) {
-	const bar = page('搜索结果', null, null, search, q, n),
+async function search(q, n = 1, source = 'all') {
+	q = q.trim()
+	if (!q) return
+	const link = /BV[\w]{10}|b23\.tv|^av\d+/i.test(q)
+	if (link) source = 'bilibili'
+	const bar = page('搜索结果', null, null, search, q, n, source),
 		id = viewId
 	$('keyword').value = q
-	const items = await call('search', q, n)
-	if (id !== viewId) return
-	if (n > 1) bar.append(button('上一页', () => search(q, n - 1)))
-	if (items.length && !/BV[\w]{10}|b23.tv|^av\d+/i.test(q))
-		bar.append(button('下一页', () => search(q, n + 1)))
-	showRows(items)
+	db.searchHistory = [
+		q,
+		...(db.searchHistory || []).filter((s) => s !== q),
+	].slice(0, 16)
+	$('keywords').replaceChildren(
+		...db.searchHistory.map((value) => new Option(value, value)),
+	)
+	save()
+	if (!link) {
+		const filters = tools(view)
+		filters.classList.add('genres')
+		for (const [name, text] of Object.entries(searchNames)) {
+			const el = button(text, () => search(q, 1, name))
+			el.setAttribute('aria-pressed', String(name === source))
+			filters.append(el)
+		}
+	}
+	const status = message(view, '正在搜索…')
+	try {
+		if (link) {
+			const items = await call('search', q, n)
+			if (viewId === id) {
+				status.remove()
+				showRows(items)
+			}
+			return
+		}
+		const result = await call('musicSearch', q, source, n)
+		if (viewId !== id) return
+		const { songs, users, failed, more } = result
+		status.textContent = [
+			failed.length ? failed.join('、') + ' 暂不可用' : '',
+			source === 'up'
+				? '点击 UP 主查看投稿'
+				: '第 ' +
+					n +
+					' 页 · ' +
+					songs.length +
+					' 首 · 外部平台歌曲匹配 B 站播放',
+		]
+			.filter(Boolean)
+			.join(' · ')
+		if (n > 1) bar.append(button('上一页', () => search(q, n - 1, source)))
+		if (more) bar.append(button('下一页', () => search(q, n + 1, source)))
+		if (!songs.length && !users.length)
+			return empty(
+				failed.length
+					? '搜索服务暂不可用'
+					: source === 'up' || source === 'bilibili'
+						? '未找到结果，B 站可能限制匿名搜索，请登录后重试'
+						: '未找到匹配结果',
+				button('重新搜索', () => search(q, n, source)),
+			)
+		if (users.length) {
+			const grid = cardGrid()
+			grid.classList.add('people')
+			for (const u of users)
+				card(grid, u, u.title, formatChartCount(u.fans) + ' 粉丝', () =>
+					browse('up', u.id, 1, u.title),
+				)
+		} else songRows(songs)
+	} catch {
+		if (id === viewId) {
+			status.remove()
+			empty(
+				'搜索失败，请检查网络后重试',
+				button('重试', () => search(q, n, source)),
+			)
+		}
+	}
 }
 async function browse(kind, target, n = 1, title, parent = kind) {
 	const tab = ['subs', 'later', 'following', 'fav'].indexOf(
@@ -902,6 +1197,8 @@ async function browse(kind, target, n = 1, title, parent = kind) {
 	)
 	const v = viewId
 	const id = target ?? user?.mid
+	if (kind === 'up' && id)
+		bar.append(button('打开 B 站空间', () => call('space', id)))
 	if (!id)
 		return empty(
 			'登录 B 站后查看' + sections.bili[2][tab][0],
@@ -915,7 +1212,9 @@ async function browse(kind, target, n = 1, title, parent = kind) {
 		if (v === viewId) {
 			status.remove()
 			empty(
-				'暂时无法读取，请检查账号或网络',
+				kind === 'up'
+					? '暂时无法读取投稿，请登录 B 站后重试或直接查看空间'
+					: '暂时无法读取，请检查账号或网络',
 				button('重试', () => browse(kind, target, n, title, parent)),
 			)
 		}
@@ -950,14 +1249,8 @@ async function download(items) {
 	for (const [i, t] of items.entries()) {
 		if (cancelCache) break
 		toast('正在缓存 ' + (i + 1) + ' / ' + items.length)
-		try {
-			await call('download', t, db.quality)
-			db.downloads = unique([...db.downloads, t])
-			save()
-		} catch (err) {
-			failed++
-			toast(err)
-		}
+		const track = await resolvedTrack(t)
+		if (!track || !(await cacheOne(track))) failed++
 	}
 	caching = false
 	$('stopCache')?.remove()
@@ -974,7 +1267,13 @@ async function downloads() {
 		stop.id = 'stopCache'
 		bar.append(stop)
 	}
-	db.downloads = await call('offline', db.downloads)
+	const before = db.downloads
+	const valid = await call('offline', before)
+	db.downloads = unique([
+		...valid,
+		...db.downloads.filter((t) => !before.includes(t)),
+	])
+	refreshButtons()
 	save()
 	if (id === viewId) showRows(db.downloads, { offline: true })
 }
@@ -1036,7 +1335,7 @@ function historyPage(ranking = false) {
 }
 function queuePage() {
 	page('播放队列', null, null, queuePage).append(
-		button('另存为歌单', () => create(db.queue)),
+		button('另存为歌单', () => create(db.queue.filter((t) => t.bvid))),
 	)
 	showRows(db.queue, { queue: true })
 }
@@ -1248,10 +1547,17 @@ function showTrack(t) {
 		esc(t.title) +
 		'">' +
 		esc(t.title) +
-		'</h3><small id="detail">' +
-		esc(t.artist) +
-		'</small>' +
-		'<div class="track-actions"><button id="collect"><svg viewBox="0 0 24 24"><path d="M3 5h13M3 11h9M3 17h7M18 11v10M13 16h10"/></svg>加入歌单</button><button id="cacheTrack"><svg viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>缓存</button></div>'
+		'</h3><button id="author"></button><small id="detail"></small><div class="track-actions"><button id="thumb"></button><button id="collect"></button></div>'
+	$('author').textContent = t.artist || '未知作者'
+	$('author').disabled = !t.artist
+	$('author').onclick = () => {
+		expandPlayer(false)
+		void search(t.artist, 1, t.mid && !t.external ? 'up' : 'all')
+	}
+	paint($('collect'), 'add', '加入其他歌单')
+	$('thumb').after(quick(t, true))
+	void setupLike(t, $('thumb'))
+	refreshButtons()
 	const cover = $('sleeve').querySelector('img')
 	$('ambient').replaceChildren()
 	if (cover) {
@@ -1270,7 +1576,6 @@ function showTrack(t) {
 	}
 	$('sleeve').onclick = flipPlayer
 	$('collect').onclick = () => add([t])
-	$('cacheTrack').onclick = () => download([t])
 }
 
 function flipPlayer() {
@@ -1306,13 +1611,30 @@ function openQueue() {
 }
 
 function playSet(items, i = 0) {
-	if (!items.length) return
-	db.queue = items.slice()
-	return play(i)
+	if (!items[i]) return
+	db.queue = listQueue(items, items[i], key)
+	return play(db.queue.findIndex((t) => key(t) === key(items[i])))
 }
 async function play(i, resume = false, auto = true) {
 	if (!db.queue.length) return toast('请先选择曲目')
 	const id = ++requestId
+	let index = (i + db.queue.length) % db.queue.length
+	for (let count = 0; !db.queue[index]?.bvid; count++) {
+		if (count >= db.queue.length) return toast('队列中没有匹配的歌曲')
+		const item = db.queue[index]
+		if (!item) return
+		const t = await resolvedTrack(item, false, true).catch(() => null)
+		if (id !== requestId || db.queue[index] !== item) return
+		if (t && !db.queue.some((other) => key(other) === key(t))) {
+			db.queue[index] = t
+			break
+		}
+		const next = index + (i < db.index ? -1 : 1)
+		if (db.mode === 0 && (next < 0 || next >= db.queue.length))
+			return toast('没有更多可播放的歌曲')
+		index = (next + db.queue.length) % db.queue.length
+	}
+	i = index
 	setup()
 	if (auto) void context.resume()
 	audio.pause()
@@ -1323,7 +1645,7 @@ async function play(i, resume = false, auto = true) {
 	db.index = (i + db.queue.length) % db.queue.length
 	const t = db.queue[db.index]
 	current = t
-	videoSession={}
+	videoSession = {}
 	save()
 	lines = []
 	lastLine = -1
@@ -1340,9 +1662,7 @@ async function play(i, resume = false, auto = true) {
 			30251: 'Hi-Res',
 			114514: 'MP4',
 		}[res.quality] || res.quality
-	$('detail').textContent = [t.artist, t.album, quality]
-		.filter(Boolean)
-		.join(' · ')
+	$('detail').textContent = [t.album, quality].filter(Boolean).join(' · ')
 	if (Number.isFinite(res.volume?.measured_i))
 		gain = Math.min(2, 10 ** ((-14 - res.volume.measured_i) / 20))
 	audio.src = res.src
@@ -1424,7 +1744,7 @@ function syncLine() {
 	const ms =
 		audio.currentTime * 1000 - (subtitle ? 0 : db.offset[key(current)] || 0)
 	let i = lines.findLastIndex((l) => l.startTime <= ms)
-	if(subtitle && i>=0 && ms>=lines[i].endTime)i=-1
+	if (subtitle && i >= 0 && ms >= lines[i].endTime) i = -1
 	const line = lines[i],
 		node = $('lyric' + i)
 	if (lastLine !== i) {
@@ -1487,121 +1807,172 @@ function renderLines(el, data) {
 }
 // 字幕地址有时效，只在当前曲目内复用，切歌后清空。
 let videoSession = {}
-async function lyricPane(t,box,list,busy,id){
-	const k=key(t)
-	const session=videoSession
-	const active=()=>id===paneId && current===t
-	const metadata=()=>{
-		if(!session.info)session.info=call('videoText',t).catch(error=>{
-			session.info=null
-			throw error
-		})
+async function lyricPane(t, box, list, busy, id) {
+	const k = key(t)
+	const session = videoSession
+	const active = () => id === paneId && current === t
+	const metadata = () => {
+		if (!session.info)
+			session.info = call('videoText', t).catch((error) => {
+				session.info = null
+				throw error
+			})
 		return session.info
 	}
-	const switchText=(selected)=>{
-		if(!active())return
-		session.selected=selected
+	const switchText = (selected) => {
+		if (!active()) return
+		session.selected = selected
 		void panel('歌词')
 	}
-	const chooseSub=async()=>{
-		const {subs}=await metadata()
-		if(!active())return
-		if(!subs.length)return toast('当前视频没有可用字幕')
-		const choices={auto:'自动匹配同名歌词', ...subs.map(s=>subtitleLabel(s))}
-		const index=subs.indexOf(session.selected??session.shown)
-		const r=await ask('歌词来源',select('自动匹配或使用视频字幕','track',choices,index===-1?'auto':index))
-		if(r)switchText(subs[r.track])
+	const chooseSub = async () => {
+		const { subs } = await metadata()
+		if (!active()) return
+		if (!subs.length) return toast('当前视频没有可用字幕')
+		const choices = {
+			auto: '自动匹配同名歌词',
+			...subs.map((s) => subtitleLabel(s)),
+		}
+		const index = subs.indexOf(session.selected ?? session.shown)
+		const r = await ask(
+			'歌词来源',
+			select(
+				'自动匹配或使用视频字幕',
+				'track',
+				choices,
+				index === -1 ? 'auto' : index,
+			),
+		)
+		if (r) switchText(subs[r.track])
 	}
-	const chapters=async()=>{
-		const {chapters}=await metadata()
-		if(!active())return
-		if(!chapters.length)return toast('当前视频没有章节')
-		const index=chapters.findLastIndex(ch=>ch.startSeconds<=audio.currentTime)
-		const r=await ask('章节跳转',select('选择章节','index',chapters.map(ch=>time(ch.startSeconds)+'　'+ch.title),index))
-		if(r&&active())audio.currentTime=chapters[r.index].startSeconds
+	const chapters = async () => {
+		const { chapters } = await metadata()
+		if (!active()) return
+		if (!chapters.length) return toast('当前视频没有章节')
+		const index = chapters.findLastIndex(
+			(ch) => ch.startSeconds <= audio.currentTime,
+		)
+		const r = await ask(
+			'章节跳转',
+			select(
+				'选择章节',
+				'index',
+				chapters.map((ch) => time(ch.startSeconds) + '　' + ch.title),
+				index,
+			),
+		)
+		if (r && active()) audio.currentTime = chapters[r.index].startSeconds
 	}
-	const menu=tools(box,
-		button('搜索',()=>findLyrics(t)),
-		button('编辑',()=>editLyrics(t)),
-		button('悬浮',()=>{floating=!floating;return call('float',floating)}),
-		button('视频字幕',chooseSub),
-		button('章节',chapters),
+	const menu = tools(
+		box,
+		button('搜索', () => findLyrics(t)),
+		button('编辑', () => editLyrics(t)),
+		button('悬浮', () => {
+			floating = !floating
+			return call('float', floating)
+		}),
+		button('视频字幕', chooseSub),
+		button('章节', chapters),
 	)
 	menu.classList.add('lyric-actions')
-	const status=message(box,'')
-	status.className='lyric-source'
-	status.setAttribute('role','status')
-	session.shown=null
-	if(!session.selected){
-		const cached=cachedLyrics(t,db.lyrics[k])
-		const rows=usableLines(cached,parseAndMergeLyrics)
-		let result=rows?{data:cached,rows}:null
-		if(!result){
-			busy.textContent='正在匹配同名歌词…'
-			try{
-				const candidates=await call('candidates',t.title,db.source)
-				const until=Date.now()+6000
-				result=await exactLyrics(t,candidates,song=>call('lyricItem',song),parseAndMergeLyrics,()=>active()&&Date.now()<until)
-			}catch{
+	const status = message(box, '')
+	status.className = 'lyric-source'
+	status.setAttribute('role', 'status')
+	session.shown = null
+	if (!session.selected) {
+		const cached = cachedLyrics(t, db.lyrics[k])
+		const rows = usableLines(cached, parseAndMergeLyrics)
+		let result = rows ? { data: cached, rows } : null
+		if (!result) {
+			busy.textContent = '正在匹配同名歌词…'
+			try {
+				const candidates = await call('candidates', t.title, db.source)
+				const until = Date.now() + 6000
+				result = await exactLyrics(
+					t,
+					candidates,
+					(song) => call('lyricItem', song),
+					parseAndMergeLyrics,
+					() => active() && Date.now() < until,
+				)
+			} catch {
 				// 搜索服务不可用时仍可以使用当前视频的字幕。
 			}
-			if(!active())return
-			if(result){
-				db.lyrics[k]=result.data
+			if (!active()) return
+			if (result) {
+				db.lyrics[k] = result.data
 				save()
 			}
 		}
-		if(result){
-			renderLines(list,result.rows)
-			status.textContent=(sources[result.data.source]||'自定义歌词')+' · '+(result.data.matchedTitle||t.title)+' · 延迟 '+(db.offset[k]||0)+' ms'
-			status.title=status.textContent
+		if (result) {
+			renderLines(list, result.rows)
+			status.textContent =
+				(sources[result.data.source] || '自定义歌词') +
+				' · ' +
+				(result.data.matchedTitle || t.title) +
+				' · 延迟 ' +
+				(db.offset[k] || 0) +
+				' ms'
+			status.title = status.textContent
 			return
 		}
 	}
-	busy.textContent=session.selected?'正在载入视频字幕…':'未找到可用的同名歌词，正在查找视频字幕…'
-	try{
-		const {subs}=await metadata()
-		if(!active())return
-		const first=session.selected??selectSubtitle(subs,'zh-CN')
-		const choices=session.selected?[first]:[first,...subs.filter(s=>s!==first)]
-		for(const track of choices){
-			if(!track)continue
+	busy.textContent = session.selected
+		? '正在载入视频字幕…'
+		: '未找到可用的同名歌词，正在查找视频字幕…'
+	try {
+		const { subs } = await metadata()
+		if (!active()) return
+		const first = session.selected ?? selectSubtitle(subs, 'zh-CN')
+		const choices = session.selected
+			? [first]
+			: [first, ...subs.filter((s) => s !== first)]
+		for (const track of choices) {
+			if (!track) continue
 			let rows
-			try{
-				rows=subtitleLines(await call('subtitle',track.subtitle_url))
-			}catch{
-				if(!active())return
+			try {
+				rows = subtitleLines(await call('subtitle', track.subtitle_url))
+			} catch {
+				if (!active()) return
 				continue
 			}
-			if(!active())return
-			if(!rows.length)continue
-			session.shown=track
-			subtitle=true
-			renderLines(list,rows)
-			status.textContent=(session.selected?'手动选择':'未匹配到可用的同名歌词')+' · B 站字幕 · '+subtitleLabel(track)
-			status.title=status.textContent
+			if (!active()) return
+			if (!rows.length) continue
+			session.shown = track
+			subtitle = true
+			renderLines(list, rows)
+			status.textContent =
+				(session.selected ? '手动选择' : '未匹配到可用的同名歌词') +
+				' · B 站字幕 · ' +
+				subtitleLabel(track)
+			status.title = status.textContent
 			menu.append(
-				button('查找',async()=>{
-					const r=await ask('定位字幕',input('关键词','term'))
-					const term=r?.term.trim()
-					if(!term||!active())return
-					const line=rows.find(l=>l.content.includes(term))
-					if(line)audio.currentTime=line.startTime/1000
+				button('查找', async () => {
+					const r = await ask('定位字幕', input('关键词', 'term'))
+					const term = r?.term.trim()
+					if (!term || !active()) return
+					const line = rows.find((l) => l.content.includes(term))
+					if (line) audio.currentTime = line.startTime / 1000
 					else toast('未找到匹配字幕')
 				}),
-				button('导出 LRC',()=>call('write',t.title+'.lrc',subtitlesToLrc(rows,t.title))),
+				button('导出 LRC', () =>
+					call('write', t.title + '.lrc', subtitlesToLrc(rows, t.title)),
+				),
 			)
 			return
 		}
-		busy.textContent=session.selected?'这条字幕不可用，可切换其他字幕。':subs.length?'未找到可用的同名歌词，视频字幕加载失败。':'未找到可用的同名歌词，当前视频也没有可用字幕。'
-	}catch{
-		if(!active())return
-		busy.textContent='暂时无法读取视频字幕，请检查网络或登录 B 站后重试。'
+		busy.textContent = session.selected
+			? '这条字幕不可用，可切换其他字幕。'
+			: subs.length
+				? '未找到可用的同名歌词，视频字幕加载失败。'
+				: '未找到可用的同名歌词，当前视频也没有可用字幕。'
+	} catch {
+		if (!active()) return
+		busy.textContent = '暂时无法读取视频字幕，请检查网络或登录 B 站后重试。'
 	}
-	session.info=null
-	session.selected=null
-	status.textContent='可手动搜索同名歌曲或在「编辑」中导入本地歌词'
-	menu.append(button('重试',()=>switchText(null)))
+	session.info = null
+	session.selected = null
+	status.textContent = '可手动搜索同名歌曲或在「编辑」中导入本地歌词'
+	menu.append(button('重试', () => switchText(null)))
 }
 async function panel(name) {
 	pane = name
@@ -1619,7 +1990,9 @@ async function panel(name) {
 	if (!t) return message(list, '选择一首歌开始收听')
 	const busy = message(list, '加载中…')
 	try {
-		if(name==='歌词'){await lyricPane(t,box,list,busy,id)}else{
+		if (name === '歌词') {
+			await lyricPane(t, box, list, busy, id)
+		} else {
 			const more = async (next = 0) => {
 				const result = await call('comments', t.bvid, next)
 				if (paneId !== id) return
@@ -1654,8 +2027,8 @@ async function findLyrics(t) {
 			select('来源', 'source', sources, db.source),
 	)
 	if (!r?.q) return
-	const candidates = matchingSongs(t,await call('candidates', r.q, r.source))
-	if(!candidates.length)return toast('没有找到歌名完全一致的歌词')
+	const candidates = matchingSongs(t, await call('candidates', r.q, r.source))
+	if (!candidates.length) return toast('没有找到歌名完全一致的歌词')
 	const result = await ask(
 		'选择歌词',
 		select(
@@ -1674,12 +2047,16 @@ async function findLyrics(t) {
 		),
 	)
 	if (!result) return
-	const chosen=candidates[result.index]
-	const data=await call('lyricItem',chosen)
-	if(!usableLines(data,parseAndMergeLyrics))return toast('所选版本没有可用的时间轴歌词')
-	db.lyrics[key(t)]={...data,matchedTitle:chosen.title}
+	const chosen = candidates[result.index]
+	const data = await call('lyricItem', chosen)
+	if (!usableLines(data, parseAndMergeLyrics))
+		return toast('所选版本没有可用的时间轴歌词')
+	db.lyrics[key(t)] = { ...data, matchedTitle: chosen.title }
 	save()
-	if(current===t){videoSession.selected=null;void panel('歌词')}
+	if (current === t) {
+		videoSession.selected = null
+		void panel('歌词')
+	}
 }
 async function restoreData(text) {
 	if (!text) return
@@ -1814,101 +2191,150 @@ async function share(list) {
 	save()
 	listPage(list)
 }
-async function settings() {
-	const r = await ask(
-		'播放与数据',
-		select('设置项目', 'mode', {
-			sound: '播放、外观和歌词',
-			eq: '八段均衡器',
-			sleep: '定时暂停',
-			backup: '导出桌面备份',
-			restore: '导入桌面备份或歌单',
-			dav: '备份到 WebDAV',
-			receive: '从 WebDAV 恢复或导入歌单',
-			folder: '打开本机数据目录',
-		}),
-	)
-	if (!r) return
-	switch (r.mode) {
-		case 'folder':
-			return call('folder')
-		case 'backup':
-			return call('write', 'BBPlayer-desktop.json', JSON.stringify(db))
-		case 'restore':
-			return restore()
-		case 'dav':
-			return remote(JSON.stringify(db))
-		case 'receive':
-			return remote()
-		case 'sleep': {
-			const a = await ask(
-				'定时暂停',
-				input('分钟，填 0 取消', 'minutes', 30, 'number'),
-			)
-			if (!a) return
-			clearTimeout(sleep)
-			if (Number(a.minutes) > 0)
-				sleep = setTimeout(() => audio.pause(), Number(a.minutes) * 60000)
-			return toast(a.minutes > 0 ? '定时已开启' : '定时已取消')
-		}
-		case 'eq': {
-			const a = await ask(
-				'均衡器',
-				'<div class="eq">' +
-					bands
-						.map(
-							(freq, i) =>
-								'<label>' +
-								freq +
-								' Hz · ' +
-								db.eq[i] +
-								' dB<input type="range" name="b' +
-								i +
-								'" min="-12" max="12" value="' +
-								db.eq[i] +
-								'"></label>',
-						)
-						.join('') +
-					'</div><label><input type="checkbox" name="reset"> 全部归零</label>',
-			)
-			if (!a) return
-			db.eq = bands.map((_, i) => (a.reset ? 0 : Number(a['b' + i])))
-			break
-		}
-		default: {
-			const a = await ask(
-				'播放与外观',
-				select(
-					'主题',
-					'theme',
-					{ dark: '深色', light: '浅色' },
-					db.dark ? 'dark' : 'light',
-				) +
-					select('首选歌词源', 'source', sources, db.source) +
-					select(
-						'首选音质，下次播放生效',
-						'quality',
-						{
-							30216: '流畅',
-							30232: '标准',
-							30280: '高品质',
-							flac: '优先 Hi-Res',
-						},
-						db.quality,
-					) +
-					'<label><input type="checkbox" name="normalize" ' +
-					(db.normalize ? 'checked' : '') +
-					'> 响度均衡</label><p>关闭主窗口后继续在系统托盘运行。右键托盘图标可退出。</p>',
-			)
-			if (!a) return
-			db.dark = a.theme === 'dark'
-			db.quality = a.quality
-			db.normalize = !!a.normalize
-			db.source = a.source
-		}
+let sleepEnd = 0
+function settings(tab = 0) {
+	page('', 'settings', tab, settings, tab)
+	const form = document.createElement('form')
+	form.className = 'preferences'
+	view.append(form)
+	function group(title) {
+		const el = document.createElement('section')
+		el.innerHTML = '<h3>' + title + '</h3>'
+		form.append(el)
+		return el
 	}
-	applySound()
-	save()
+	form.onsubmit = (e) => e.preventDefault()
+	if (tab === 0) {
+		group('播放设置').insertAdjacentHTML(
+			'beforeend',
+			select(
+				'首选音质（下次播放生效）',
+				'quality',
+				{ 30216: '流畅', 30232: '标准', 30280: '高品质', flac: '优先 Hi-Res' },
+				db.quality,
+			) +
+				select('首选歌词源', 'source', sources, db.source) +
+				'<label>响度均衡<input type="checkbox" name="normalize" ' +
+				(db.normalize ? 'checked' : '') +
+				'></label>',
+		)
+		group('外观').insertAdjacentHTML(
+			'beforeend',
+			select(
+				'主题',
+				'theme',
+				{ dark: '深色', light: '浅色' },
+				db.dark ? 'dark' : 'light',
+			),
+		)
+		form.onchange = () => {
+			const values = new FormData(form)
+			db.dark = values.get('theme') === 'dark'
+			db.quality = values.get('quality')
+			db.source = values.get('source')
+			db.normalize = values.has('normalize')
+			applySound()
+			save()
+		}
+		const timer = group('定时暂停')
+		timer.insertAdjacentHTML(
+			'beforeend',
+			input('分钟', 'minutes', 30, 'number'),
+		)
+		const set = (minutes) => {
+			clearTimeout(sleep)
+			sleepEnd = minutes ? Date.now() + minutes * 60000 : 0
+			if (minutes)
+				sleep = setTimeout(() => {
+					audio.pause()
+					sleepEnd = 0
+					if (
+						visits[cursor]?.render === settings &&
+						visits[cursor].args[0] === 0
+					)
+						settings()
+				}, minutes * 60000)
+			settings(0)
+		}
+		tools(
+			timer,
+			button(
+				'开启定时',
+				() => {
+					const n = Number(form.elements.minutes.value)
+					if (!(n > 0 && n <= 1440)) return toast('请输入 1 至 1440 分钟')
+					set(n)
+				},
+				'primary',
+			),
+			button('取消定时', () => set(0)),
+		)
+		message(
+			timer,
+			sleepEnd
+				? '将在 ' + new Date(sleepEnd).toLocaleTimeString() + ' 暂停'
+				: '未开启定时暂停',
+		)
+	} else if (tab === 1) {
+		const eq = group('八段均衡器')
+		bands.forEach((freq, i) => {
+			const row = document.createElement('label')
+			row.innerHTML =
+				freq +
+				' Hz<input type="range" min="-12" max="12" value="' +
+				Number(db.eq[i]) +
+				'"><output></output>'
+			const slider = row.querySelector('input')
+			const update = () => {
+				row.lastChild.textContent = slider.value + ' dB'
+				slider.style.setProperty(
+					'--fill',
+					((Number(slider.value) + 12) * 100) / 24 + '%',
+				)
+			}
+			update()
+			slider.oninput = () => {
+				db.eq[i] = Number(slider.value)
+				update()
+				applySound()
+				save()
+			}
+			eq.append(row)
+		})
+		eq.append(
+			button('全部归零', () => {
+				db.eq = bands.map(() => 0)
+				applySound()
+				save()
+				settings(1)
+			}),
+		)
+	} else if (tab === 2) {
+		const local = group('本地音乐与备份')
+		tools(
+			local,
+			button('打开本机数据目录', () => call('folder')),
+			button('导出桌面备份', () =>
+				call('write', 'BBPlayer-desktop.json', JSON.stringify(db)),
+			),
+			button('导入桌面备份或歌单', restore),
+		)
+		message(local, '备份包含歌单、播放记录和歌词，不含音频文件和登录凭据。')
+		tools(
+			group('WebDAV'),
+			button('上传备份', () => remote(JSON.stringify(db))),
+			button('恢复或导入歌单', () => remote()),
+		)
+	} else {
+		message(
+			group('My-BBPlayer · Windows ' + appVersion),
+			'基于 Roitium 的 BBPlayer 独立维护 · MIT License。关闭窗口后在托盘运行，右键托盘图标退出。',
+		)
+		message(
+			group('搜索与播放'),
+			'QQ 音乐、网易云和酷狗仅提供歌曲信息。在线播放使用 B 站匹配结果。',
+		)
+	}
 }
 async function account() {
 	try {
@@ -1917,6 +2343,7 @@ async function account() {
 		user = null
 	}
 	$('account').querySelector('span').textContent = user?.name || '登录 B 站'
+	if (current && $('thumb')) void setupLike(current, $('thumb'))
 	const route = visits[cursor]
 	if (route?.render === browse) void browse(...route.args)
 }
@@ -1936,6 +2363,9 @@ onEvent((name, data) => {
 async function init() {
 	const saved = await call('load')
 	if (saved) Object.assign(db, saved)
+	$('keywords').replaceChildren(
+		...(db.searchHistory || []).map((value) => new Option(value, value)),
+	)
 	try {
 		chart = JSON.parse(localStorage.getItem('chart'))
 	} catch {
@@ -1947,11 +2377,16 @@ async function init() {
 	}
 	$('search').onsubmit = (e) => {
 		e.preventDefault()
-		void search($('keyword').value)
+		const previous = visits[cursor]
+		void search(
+			$('keyword').value,
+			1,
+			previous?.render === search ? previous.args[2] : 'all',
+		)
 	}
 	$('previousPage').onclick = () => movePage(-1)
 	$('nextPage').onclick = () => movePage(1)
-	$('settings').onclick = settings
+	$('settings').onclick = () => settings()
 	let lastVolume = 0.7
 	$('mute').onclick = () => {
 		if (db.volume > 0) {
@@ -2055,7 +2490,7 @@ async function init() {
 void init()
 async function editLyrics(t) {
 	const k = key(t),
-		old = cachedLyrics(t,db.lyrics[k]) || {}
+		old = cachedLyrics(t, db.lyrics[k]) || {}
 	const r = await ask(
 		'编辑逐行 / 逐字歌词',
 		input('歌词延迟（毫秒）', 'offset', db.offset[k] || 0, 'number') +
@@ -2076,8 +2511,12 @@ async function editLyrics(t) {
 		if (!r.lrc) return
 	}
 	if (r.op === 'reset') delete db.lyrics[k]
-	else if (r.lrc!==old.lrc ||r.op==='file') db.lyrics[k] = {lrc:r.lrc,matchedTitle:t.title}
+	else if (r.lrc !== old.lrc || r.op === 'file')
+		db.lyrics[k] = { lrc: r.lrc, matchedTitle: t.title }
 	db.offset[k] = Number(r.offset) || 0
 	save()
-	if(current===t){videoSession.selected=null;void panel('歌词')}
+	if (current === t) {
+		videoSession.selected = null
+		void panel('歌词')
+	}
 }

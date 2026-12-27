@@ -4,7 +4,7 @@
 		<meta charset="utf-8" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.hdslb.com https://*.music.126.net https://*.gtimg.cn https://*.qq.com https://*.kugou.com; media-src bbmedia:"
+			content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.hdslb.com https://*.music.126.net https://*.gtimg.com https://*.gtimg.cn https://*.qq.com https://*.kugou.com; media-src bbmedia:"
 		/>
 		<title>BBPlayer</title>
 		<link
@@ -84,10 +84,11 @@
 					<input
 						type="search"
 						id="keyword"
+						list="keywords"
 						aria-label="搜索音乐"
 						placeholder="搜索音乐、BV 号或 B 站链接"
 						required
-					/><kbd>Ctrl K</kbd>
+					/><kbd>Ctrl K</kbd> <datalist id="keywords"></datalist>
 				</form>
 				<button id="account">
 					<svg viewBox="0 0 24 24">

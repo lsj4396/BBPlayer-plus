@@ -8,6 +8,7 @@ import { neteaseApi } from '@/lib/api/netease/api'
 import { qqMusicApi } from '@/lib/api/qqmusic/api'
 import { externalPlaylistService as external } from '@/lib/services/externalPlaylistService'
 import { loadMusicChart } from '@/lib/services/musicChart'
+import { searchMusicPage } from '@/lib/services/musicSearch'
 import {
 	loadPlatformChart,
 	chartCandidates,
@@ -49,6 +50,7 @@ function track(v, song) {
 				? parseDurationString(v.duration)
 				: v.duration || 0,
 		album: song?.album,
+		external: !!song,
 	}
 }
 const tracks = (items) =>
@@ -122,7 +124,25 @@ export async function stream(t, quality) {
 	}
 }
 let matching
+let searching
 export const catalog = {
+	cancelSearch() {
+		searching?.abort()
+	},
+	async musicSearch(q, source, page) {
+		searching?.abort()
+		searching = new AbortController()
+		const data = await searchMusicPage(q, source, page, searching.signal)
+		return {
+			...data,
+			songs: data.songs.map((song) =>
+				song.video ? { ...song, video: track(song.video) } : song,
+			),
+		}
+	},
+	async liked(bvid) {
+		return (await unwrap(bili.checkVideoIsThumbUp({ bvid }))) === 1
+	},
 	// 只读取 B 站合集元数据，打开歌单后再根据分 P 展示曲目。
 	async popular(topic) {
 		const keyword = (topic === '全部' ? '' : topic + ' ') + '音乐 歌单 合集'
@@ -240,7 +260,9 @@ export const catalog = {
 		const info = await unwrap(bili.getWebPlayerInfo(resolved))
 		return {
 			chapters: normalizeChapters(info.view_points, resolved.duration),
-			subs: (info.subtitle?.subtitles || []).filter(s=>s?.subtitle_url && s.lan),
+			subs: (info.subtitle?.subtitles || []).filter(
+				(s) => s?.subtitle_url && s.lan,
+			),
 		}
 	},
 	async subtitle(url) {
@@ -274,15 +296,15 @@ export const catalog = {
 		if (res.isErr() && !controller.signal.aborted) throw res.error
 	},
 	async candidates(q, source) {
- const signal=AbortSignal.timeout(6000)
+		const signal = AbortSignal.timeout(6000)
 		const result = await Promise.allSettled(
 			Object.entries(providers)
 				.filter(([name]) => source === 'auto' || name === source)
 				.map(([name, p]) =>
 					unwrap(
 						name === 'netease'
-							? p.search({ keywords: q, limit: 10 },signal)
-							: p.search(q, 10,signal),
+							? p.search({ keywords: q, limit: 10 }, signal)
+							: p.search(q, 10, signal),
 					),
 				),
 		)
@@ -292,6 +314,11 @@ export const catalog = {
 		if (!Object.hasOwn(providers, source) || !/^[a-zA-Z0-9]+$/.test(remoteId))
 			throw Error('无效歌词编号')
 		const p = providers[source]
-		return { ...p.parseLyrics(await unwrap(p.getLyrics(remoteId,AbortSignal.timeout(5000)))), source }
+		return {
+			...p.parseLyrics(
+				await unwrap(p.getLyrics(remoteId, AbortSignal.timeout(5000))),
+			),
+			source,
+		}
 	},
 }

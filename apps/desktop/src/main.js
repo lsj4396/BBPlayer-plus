@@ -209,6 +209,12 @@ const actions = {
 		if (!res.ok) throw Error('WebDAV 请求失败 ' + res.status)
 		if (!data) return res.text()
 	},
+	space(id) {
+		if (/^[1-9]\d{0,19}$/.test(String(id)))
+			return shell.openExternal(
+				'https://space.bilibili.com/' + id + '/upload/video',
+			)
+	},
 	original(t) {
 		if (/^BV[\da-zA-Z]{10}$/.test(t.bvid))
 			return shell.openExternal(

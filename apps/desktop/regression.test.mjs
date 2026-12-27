@@ -5,8 +5,11 @@ import { build } from 'esbuild'
 import { err, ok } from 'neverthrow'
 
 import { importTitle } from '../mobile/src/lib/utils/importTitle.ts'
+import { listQueue, nextQueue } from '../mobile/src/lib/utils/listQueue.ts'
 import { rankMusic } from '../mobile/src/lib/utils/musicRank.ts'
+import { sameSongTitle } from '../mobile/src/lib/utils/songTitle.ts'
 
+import { sameTitle, cachedLyrics, exactLyrics } from './src/lyrics.mjs'
 import { serveMedia } from './src/media.mjs'
 
 const request = (range) =>
@@ -218,4 +221,111 @@ test('外部热榜按来源缓存，仅自动选取标题、歌手、版本和�
 		stale: true,
 	})
 	await assert.rejects(loadPlatformChart('netease', previous, true), /offline/)
+})
+
+const key = (x) => x
+
+test('列表从所选项开始，下一首前移时保持当前项，末尾插入不重复', () => {
+	const list = listQueue(['A', 'B', 'C', 'D', 'E', 'A'], 'C', key)
+	assert.deepEqual(list, ['A', 'B', 'C', 'D', 'E'])
+	assert.deepEqual(listQueue(list, 'X', key), [])
+	assert.deepEqual(nextQueue(list, 2, 'A', key), {
+		queue: ['B', 'C', 'A', 'D', 'E'],
+		index: 1,
+	})
+	assert.deepEqual(nextQueue(list, 2, 'E', key), {
+		queue: ['A', 'B', 'C', 'E', 'D'],
+		index: 2,
+	})
+	assert.deepEqual(nextQueue(list, 4, 'F', key), {
+		queue: ['A', 'B', 'C', 'D', 'E', 'F'],
+		index: 4,
+	})
+	assert.deepEqual(nextQueue(list, 4, 'E', key), { queue: list, index: 4 })
+	assert.deepEqual(nextQueue([], 0, 'F', key), { queue: ['F'], index: 0 })
+})
+
+test('歌词严格保留版本名，失效缓存及同名候选失败时继续筛选', async () => {
+	const track = { title: '测试 Ａ', artist: '甲' }
+
+	for (const compare of [sameTitle, sameSongTitle]) {
+		assert.equal(compare(track.title, ' 测试  a '), true)
+
+		for (const title of ['测试', '测试 A (Live)', '测试 A 翻唱', ''])
+			assert.equal(compare(track.title, title), false)
+	}
+
+	assert.equal(
+		cachedLyrics(track, { source: 'netease', lrc: '旧缓存' }),
+		undefined,
+	)
+	assert.equal(cachedLyrics(track, { lrc: '本地稿' }).lrc, '本地稿')
+	const calls = []
+
+	const result = await exactLyrics(
+		track,
+		['测试 A (Live)', '测试 A', '测试 A'].map((title, remoteId) => ({
+			title,
+			remoteId,
+		})),
+		async (song) => {
+			calls.push(song.remoteId)
+
+			return { lrc: song.remoteId === 1 ? '' : '测试' }
+		},
+		() => [{ startTime: 0, content: '样本' }],
+		() => true,
+	)
+
+	assert.deepEqual(calls, [1, 2])
+	assert.equal(result.data.matchedTitle, '测试 A')
+})
+
+test('聚合搜索隔离失败，跨平台保留同名项，按来源去重并透传分页和取消', async () => {
+	const bundle = await build({
+		entryPoints: ['apps/mobile/src/lib/services/musicSearch.ts'],
+		bundle: true,
+		write: false,
+		format: 'esm',
+		external: ['@/lib/api/*', '@/utils/time'],
+	})
+
+	const code = bundle.outputFiles[0].text
+		.replace(
+			/import \{ (\w+) \} from "@\/lib\/api\/[^"]+";/g,
+			'export const $1 = {};',
+		)
+		.replace(
+			/import .* from "@\/utils\/time";/,
+			'const parseDurationString = ()=>60;',
+		)
+
+	const { searchMusicPage, neteaseApi, kugouApi, qqMusicApi, bilibiliApi } =
+		await import(
+			'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
+		)
+
+	const song = { title: '样本', artist: '测试', remoteId: '1', duration: 60 }
+	let offset
+	neteaseApi.search = async (args) => {
+		offset = args.offset
+
+		return ok([song, song])
+	}
+
+	qqMusicApi.search = async () => ok([song])
+	kugouApi.search = async () => err(Error('offline'))
+	bilibiliApi.searchVideos = async () => ok({ result: [] })
+	const r = await searchMusicPage('样本', 'all', 2)
+	assert.equal(offset, 20)
+	assert.deepEqual(
+		r.songs.map((s) => s.key),
+		['qqmusic:1', 'netease:1'],
+	)
+	assert.deepEqual(r.failed, ['酷狗'])
+	const controller = new AbortController()
+	neteaseApi.search = () => new Promise(() => {})
+	const pending = searchMusicPage('样本', 'netease', 1, controller.signal)
+	controller.abort()
+	await assert.rejects(pending, /取消/)
 })
