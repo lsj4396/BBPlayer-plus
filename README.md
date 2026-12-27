@@ -1,226 +1,109 @@
-# BBPlayer Plus
+# My-BBPlayer
 
-本仓库基于 [BBPlayer](https://github.com/bbplayer-app/BBPlayer) 的 `dev` 分支（`881d9244`）二次开发，沿用 MIT 许可。下方原项目的下载徽章、反馈、捐赠和更新链接均指向上游，不包含本仓库的修改。
+**[下载最新版本](https://github.com/lsj4396/my-bbplayer/releases/latest) · [历史版本](https://github.com/lsj4396/my-bbplayer/releases) · [反馈问题](https://github.com/lsj4396/my-bbplayer/issues)**
 
-## 本分支的变化
+[2.11.0](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.0) · Windows x64 / Android ARM64 · [MIT](LICENSE)
 
-- Android 导入网易云和 QQ 音乐歌单时优先保存原歌名。重复导入会更新仍与视频标题相同的旧记录。相同 BV 的非分 P 曲目在不同本地歌单共享一条记录。
-- Android 搜索页和 Windows 侧栏新增热门歌曲榜，支持按 7 天或 30 天内的投稿筛选。使用音乐区榜单与本机缓存，对累计播放、收藏、点赞和投币进行加权排名。
-- 新增 [Windows x64 桌面端](./apps/desktop/README.md)，支持歌单导入复核、播放队列、逐字歌词、播客字幕、缓存、WebDAV 备份和共享歌单。桌面端仍在开发，原生功能差异和打包方法见桌面端说明。
+My-BBPlayer 是基于 BBPlayer 独立维护的音乐播放器。这个分支把原有的移动端收听体验带到 Windows，在两端统一搜索、收藏和排队操作。你可以通过歌曲名或歌手查找音乐信息，再从可访问的 B 站视频中选择版本。
 
-从仓库根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm desktop:win`，然后打开 `apps/desktop/out/BBPlayer-win-x64/BBPlayer.exe`。
+当前仓库公开，可直接下载附件。如果以后改为私有，需使用获授权的 GitHub 账号登录。
 
-## 上游项目说明
+## 下载与更新
 
-<div align="center">
+| 使用环境 | 选择附件 | 安装方式 |
+| --- | --- | --- |
+| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.0/My-BBPlayer-2.11.0-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-win-x64\BBPlayer.exe`。请保留同目录的运行库、授权文件和 resources。 |
+| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.0/My-BBPlayer-2.11.0-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
 
-<img src="./assets/brand/banner/readme-banner.jpg" alt="BBPlayer：B 站上想听的，值得一个专门的播放器" />
+Windows 包未做 Authenticode 签名。升级前在系统托盘退出旧版，备份歌单，再将新版解压到新目录。桌面版沿用原有的 BBPlayer Desktop 本机数据目录。Android 使用独立签名和包名 `com.lsj4396.mybbplayer`，可与原版或预览版共存。首次切换请先在旧应用中备份，再在新应用里恢复兼容的数据。后续升级使用同一签名的较新 APK 覆盖安装。请通过本仓库 Releases 更新。
 
-<h1>BBPlayer</h1>
+## 使用指南
 
-**B 站上想听的，值得一个专门的播放器。**
+### 从 BBPlayer 继承
 
-[![Release](https://img.shields.io/github/v/release/bbplayer-app/BBPlayer?style=flat-square&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=9db8ff)](https://github.com/bbplayer-app/BBPlayer/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/bbplayer-app/BBPlayer/total?style=flat-square&label=%E4%B8%8B%E8%BD%BD%E9%87%8F&color=b5a6ff)](https://github.com/bbplayer-app/BBPlayer/releases)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#下载)
-[![License](https://img.shields.io/github/license/bbplayer-app/BBPlayer?style=flat-square&label=%E8%AE%B8%E5%8F%AF&color=lightgrey)](./LICENSE)
-[![Stars](https://img.shields.io/github/stars/bbplayer-app/BBPlayer?style=flat-square&label=Stars&color=ffcb47)](https://github.com/bbplayer-app/BBPlayer/stargazers)
+Android 客户端延续了原项目的 B 站账号、视频和分 P 搜索、收藏夹、稍后再看、播放队列、历史记录、下载、歌词、主题、播放设置和数据备份。继续使用原有的 Orpheus 播放引擎、歌单管理及外部歌单匹配能力。游客可先使用搜索和本地歌单，账号关联操作需要登录。
 
-[![下载 APK](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20APK-GitHub%20Releases-24292f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/bbplayer-app/BBPlayer/releases/latest)
-[![使用指南](https://img.shields.io/badge/%E4%BD%BF%E7%94%A8%E6%8C%87%E5%8D%97-bbplayer.roitium.com-4c6ef5?style=for-the-badge&logo=readthedocs&logoColor=white)](https://bbplayer.roitium.com/guides/)
+### 这个分支新增
 
-[官网](https://bbplayer.roitium.com) · [使用指南](https://bbplayer.roitium.com/guides/) · [更新日志](https://github.com/bbplayer-app/BBPlayer/releases) · [问题反馈](https://github.com/bbplayer-app/BBPlayer/issues)
+- Windows Electron 客户端提供音乐库、本地音乐、B 站相关、我的歌单和设置五个入口。点击底栏封面展开播放页，按 Esc 收起。按 Ctrl + K 聚焦搜索，Alt + 方向键前进或返回。
+- 音乐库提供紧凑型榜单。B 站榜可选近 7 天或 30 天，按播放 45%、收藏 30%、点赞 15%、投币 10% 综合排序。这个榜单由客户端根据可获取的投稿计算。外部平台榜单显示来源，匹配后由 B 站播放。过期缓存带有提示。
+- 聚合搜索并发查找 B 站视频、QQ 音乐、网易云音乐、酷狗音乐。可单独选择平台或切换到 UP 主查找投稿。点击播放页中的作者可搜索该作者，已识别的 UP 主优先打开 UP 主结果。部分平台失败时仍展示其他结果。
+- 播放页的赞用于 B 站账号，红心切换本机「我喜欢」，下载按钮反馈等待、下载中、完成或失败。列表中可直接收藏、安排下一首或下载。首次收藏时 Android 自动创建「我喜欢」。
 
-</div>
+### 改进的操作
 
-## 截图
+- 从列表点歌时，以该列表中已加载且可播放的曲目替换队列，按列表顺序定位到所选歌曲。「下一首播放」把已有项移动到当前曲目之后。顺序、随机、单曲循环和列表循环仍受当前模式控制。
+- 导入外部歌单保留原始曲名。歌词自动匹配只接受格式规范化后相同的曲名，保留 Live、翻唱等版本标记。没有可用同名歌词时尝试 B 站字幕。Windows 在歌词页集中提供视频字幕和章节。
+- 设置可以直接从主导航进入。Windows 可调音质、均衡器、倍速、主题、定时播放和备份。Android 沿用分区设置，支持深浅主题和大屏分栏。
+- Windows 改进了音频流的 Range 请求处理，包括 CDN 忽略 Range 或拒绝首条线路时的回退。
 
-<p align="center">
-  <img src="./assets/readme/player.png" alt="播放器：封面周围的实时音频频谱与波浪进度条" width="16%" />
-  <img src="./assets/readme/lyrics.png" alt="逐字歌词：日文歌词逐字高亮，下方显示中文翻译" width="16%" />
-  <img src="./assets/readme/library.png" alt="音乐库：本地歌单与 B 站收藏夹、合集、分 P" width="16%" />
-  <img src="./assets/readme/podcast.png" alt="播客模式：章节、快退快进、倍速与定时关闭" width="16%" />
-  <img src="./assets/readme/subtitles.png" alt="播客字幕：B 站字幕随播放定位并高亮当前句子" width="16%" />
-  <img src="./assets/readme/profile.png" alt="我的：累计听歌时长、完整播放次数与听歌热力图" width="16%" />
-</p>
+## 平台能力与限制
 
-<p align="center"><sub>播放器 · 逐字歌词 · 音乐库 · 播客 · 字幕阅读 · 听歌记录</sub></p>
+| 来源 | 可用内容 | 播放与操作 |
+| --- | --- | --- |
+| B 站 | 视频、UP 主、投稿、分 P 和账号相关内容 | 视账号、地区、视频权限和接口可用性播放、点赞或下载。部分投稿列表需要登录，可打开原空间。 |
+| QQ 音乐、网易云音乐、酷狗音乐 | 歌名、歌手及接口提供的专辑、封面、时长等信息 | 仅用于检索和匹配。播放、下载、点赞对应选中的 B 站视频。匹配不确定时需要手动选择。 |
 
-## 功能
+- 桌面端按需匹配队列中的外部曲目。Android 原生队列只接收当前列表中已经匹配的曲目和 B 站可播放项。不会为了排队批量请求未翻到的页面。
+- 榜单、歌词和搜索依赖第三方接口。接口可能限流、返回空数据、要求登录或暂时失败。可稍后重试或切换平台。同名歌曲可能存在多个版本，字幕也可能缺失或不同步。
+- 「我喜欢」是本地歌单。两端的操作方式一致，各自维护本地数据。Windows JSON 与移动端备份格式不同，无法直接互相导入。登录凭证与下载的音频不随桌面歌单备份迁移。
+- 本次发布仅提供上述两个架构。没有提供 iOS、macOS、Linux、32 位或 Android x86 安装包。
 
-### 听歌
+## 实际界面
 
-- **逐字歌词**：自动从网易云音乐、QQ 音乐、酷狗匹配歌词，支持逐字进度、翻译与罗马音；对不上时可以手动搜索、编辑或调整时间轴。歌词格式基于 [SPL 规范](https://bbplayer.roitium.com/SPL/)。
-- **系统级歌词**：桌面悬浮歌词、状态栏歌词（词幕 Lyricon、SuperLyric、魅族 Flyme）和车载歌词。
-- **会变色的播放器**：从封面提取主题色，背景是流动的渐变；可选波浪进度条和封面周围的实时音频频谱。
-- **完整的播放控制**：随机、循环、播放队列、定时关闭、响度均衡、启动时恢复进度。
+Windows 的音乐库与搜索页，内容随平台返回结果变化。
 
-### 播客
+![Windows 热门榜单](docs/screenshots/win-chart.png)
+![Windows 聚合搜索](docs/screenshots/win-search.png)
 
-- **断点续播**：每段音频单独记住播放进度。
-- **为长内容准备的控制**：快退快进 15 秒、倍速、定时关闭、章节列表。
-- **字幕跟读**：B 站字幕随播放定位并高亮当前句子，可以搜索关键词、点句跳转、导出 LRC。
+Android 16 模拟器上的搜索和独立设置页。
 
-### 音乐库
+<img src="docs/screenshots/android-search.png" width="320" alt="Android 聚合搜索"> <img src="docs/screenshots/android-settings.png" width="320" alt="Android 设置">
 
-- **多种来源**：B 站收藏夹、订阅合集、稍后再看、关注的 UP 主投稿和分 P 视频都能直接浏览播放。
-- **一键同步到本地**：值得留下的内容同步成本地歌单，自由改名、拖动排序、批量整理，也能反向同步到 B 站。
-- **导入外部歌单**：粘贴网易云音乐或 QQ 音乐歌单链接，自动在 B 站匹配对应曲目。
-- **链接直达**：搜索框直接识别 BV / AV 号、b23.tv 短链和完整视频链接。
-- **共享歌单**：一条链接邀请朋友订阅或一起编辑。
+## 开发和构建
 
-### 离线与数据
+项目使用 pnpm 工作区。Windows 客户端使用 Electron、JavaScript、CSS 和 esbuild，移动端使用 React Native、Expo、TypeScript 及 Kotlin 原生模块。
 
-- **下载与导出**：整个歌单一键缓存，离线播放；Android 可导出带封面、元数据和歌词的 `.m4a` 文件。
-- **听歌记录**：听歌热力图、每日历史与播放排行，只保存在本地。
-- **备份**：导出 `.bbplayer` 备份文件，或直接备份到自己的 WebDAV。
+| 路径 | 作用 |
+| --- | --- |
+| `apps/desktop/src`、`apps/desktop/ui` | 桌面主进程、音频转发、界面和样式 |
+| `apps/mobile/src/app`、`apps/mobile/src/features` | 移动端导航、搜索、播放页与歌单 |
+| `apps/mobile/src/lib/services/musicSearch.ts` | 两端复用的搜索适配、并发、超时及分页 |
+| `apps/mobile/src/lib/utils/listQueue.ts` | 列表去重与下一首插入 |
+| `scripts` | Windows 上的 Android 构建与发布签名配置 |
 
-### 个性化
+在仓库根目录使用 Node.js 24、pnpm 11.25.0 和 PowerShell 7。
 
-- **B 站装扮**：搜索并下载 B 站主题装扮和收藏集，换上对应的标题栏、进度滑块、点赞动画、头像框和开屏动画。
-- **Material Design 3**：浅色 / 深色模式，墨水屏可用的纯白背景，平板上使用侧边导航和双栏布局。
-
-更多功能和使用方法请看[使用指南](https://bbplayer.roitium.com/guides/)。
-
-## 下载
-
-前往 [GitHub Releases](https://github.com/bbplayer-app/BBPlayer/releases/latest) 下载 APK，需要 **Android 8.0** 及以上：
-
-| 安装包           | 适用设备                             |
-| ---------------- | ------------------------------------ |
-| `arm64-v8a`      | 绝大多数近几年的手机，不确定就选这个 |
-| `armeabi-v7a`    | 较老的 32 位 ARM 设备                |
-| `x86_64` / `x86` | 模拟器和少数 x86 设备                |
-
-安装后可以在「设置 → 通用 → 检查更新」中获取新版本。详细步骤见[安装指南](https://bbplayer.roitium.com/guides/install/)。
-
-## 常见问题
-
-<details>
-<summary><b>这是 B 站官方的应用吗？</b></summary>
-<br />
-
-不是。BBPlayer 是第三方开源项目，与哔哩哔哩没有任何关联。
-
-</details>
-
-<details>
-<summary><b>必须登录 B 站账号吗？</b></summary>
-<br />
-
-不必。选择「游客模式」也能使用搜索、本地歌单、查看合集等大部分功能。访问自己的收藏夹、稍后再看等内容需要登录，支持扫码、手机验证码和手动填写 Cookie 三种方式。Cookie 只保存在设备上，只会发送给 B 站。
-
-共享歌单使用独立的 BBPlayer 账号，与 B 站账号无关。
-
-</details>
-
-<details>
-<summary><b>支持 iOS 吗？</b></summary>
-<br />
-
-目前只发布 Android 版。仓库中保留了早期的 iOS 适配，但没有同步开发，不保证能编译通过。
-
-</details>
-
-<details>
-<summary><b>换手机或重装后，数据还在吗？</b></summary>
-<br />
-
-歌单、设置、播放记录都保存在本地。迁移前请在「设置 → 数据与备份」中导出备份，或者配置 WebDAV 云端备份。
-
-</details>
-
-<details>
-<summary><b>应用会收集哪些数据？</b></summary>
-<br />
-
-官方构建会通过 Sentry 上报脱敏后的崩溃报告、性能数据和运行日志，只关联随机生成的匿名 ID，不关联 B 站账号。你可以随时在「设置 → 通用设置」中关闭。完整说明见[隐私政策](./PRIVACY.md)。
-
-</details>
-
-## 参与开发
-
-BBPlayer 是一个 pnpm monorepo，移动端基于 React Native + Expo，播放引擎 [@bbplayer/orpheus](./packages/orpheus) 基于 Media3（ExoPlayer）。
-
-```bash
-pnpm install                              # 只能用 pnpm
-pnpm --filter @bbplayer/mobile android    # 构建并运行 Android 开发版
-pnpm lint && pnpm type-check              # 提交前检查
+```powershell
+pnpm install --frozen-lockfile
+pnpm type-check
+pnpm lint
+node --test apps/desktop/regression.test.mjs
+pnpm desktop:win
 ```
 
-欢迎通过 [Issue](https://github.com/bbplayer-app/BBPlayer/issues) 反馈问题、提出建议，或直接提交 Pull Request。
+桌面产物在 `apps/desktop/out`。打包会校验 Electron 运行时的 SHA-256，离线用法见[桌面端说明](apps/desktop/README.md)。
 
-<details>
-<summary><b>项目结构</b></summary>
-<br />
+Android 构建需配置 JDK 21、Android SDK、平台 37、Build Tools、NDK 和 CMake。设置 `ANDROID_HOME`，将 JDK 工具加入 PATH。首次在独立开发环境中签名可执行以下命令。
 
-| 目录                                                         | 说明                                                                        |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| [apps/mobile](./apps/mobile)                                 | 移动端应用（Expo、Drizzle ORM、Zustand、TanStack Query、Material Design 3） |
-| [apps/backend](./apps/backend)                               | 歌单共享与更新查询服务（Hono、Cloudflare Workers）                          |
-| [apps/docs](./apps/docs)                                     | 官网与使用指南（Astro、Starlight）                                          |
-| [apps/update-server](./apps/update-server)                   | 自托管的 Expo Updates 热更新服务                                            |
-| [apps/update-publisher](./apps/update-publisher)             | 发布版本更新信息的 TUI 工具                                                 |
-| [apps/hot-update-cli](./apps/hot-update-cli)                 | 发布与管理热更新的命令行工具                                                |
-| [packages/orpheus](./packages/orpheus)                       | 基于 Media3 的音频播放引擎                                                  |
-| [packages/splash](./packages/splash)                         | LRC / SPL 歌词解析与转换                                                    |
-| [packages/image-theme-colors](./packages/image-theme-colors) | 封面主题色提取                                                              |
-| [packages/expo-wavy-slider](./packages/expo-wavy-slider)     | Jetpack Compose 波浪进度条的 Expo 封装                                      |
-| [packages/heatmap](./packages/heatmap)                       | 基于 SVG 的日期热力图组件                                                   |
-| [packages/native](./packages/native)                         | BBPlayer 原生能力集成                                                       |
-| [packages/logs](./packages/logs)                             | 日志库                                                                      |
-| [packages/eslint-plugin](./packages/eslint-plugin)           | 项目自定义 lint 规则（经 oxlint 运行）                                      |
+```powershell
+pwsh -NoProfile -File scripts/android-release.ps1 -CreateKey
+```
 
-</details>
+已有签名时去掉 `-CreateKey`。脚本会在缺少原生项目时执行 Expo prebuild，然后生成 `apps/mobile/android/app/build/outputs/apk/release` 下的 ARM64 APK。请使用本分支生成的 Android 项目，避免沿用其他 variant 的资源。签名材料位于当前 Windows 用户的 `.android/my-bbplayer` 目录，密码由 DPAPI 保护。请安全离线保管签名及恢复所需凭据，勿提交仓库。自行生成的证书无法覆盖安装本仓库签名版本。
 
-## 捐赠
+## 版本与反馈
 
-如果 BBPlayer 对你有帮助，欢迎请 Roitium 吃顿疯狂星期四，或者买一部 Galgame！
+[2.11.0 更新日志](CHANGELOG.md)记录此次调整、构建校验和测试范围。[提交问题](https://github.com/lsj4396/my-bbplayer/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
 
-<table>
-<tr>
-<td align="center">
-<details>
-<summary>微信支付</summary>
-<br />
-<img src="./apps/mobile/assets/images/wechat.png" alt="微信支付收款码" width="200" />
-</details>
-</td>
-<td align="center">
-<details>
-<summary>支付宝</summary>
-<br />
-<img src="./apps/mobile/assets/images/alipay.jpg" alt="支付宝收款码" width="200" />
-</details>
-</td>
-</tr>
-</table>
+## 原项目与致谢
 
-## 致谢
+本项目基于 [BBPlayer](https://github.com/bbplayer-app/BBPlayer) 二次开发，感谢原作者 Roitium 和所有贡献者。此分支由 [lsj4396/my-bbplayer](https://github.com/lsj4396/my-bbplayer) 独立维护，版本、下载及问题反馈由本仓库负责。原项目版权声明保留如下。
 
-BBPlayer 的许多功能和设计都受到了这些项目的启发：
+> Copyright (c) 2025 Roitium.
 
-- [AzusaPlayer](https://github.com/lovegaoshi/azusa-player-mobile)
-- [BiliSound](https://github.com/bilisound/client-mobile)
-- [Salt Player](https://github.com/Moriafly/SaltPlayerSource)
-- [Spotify](https://spotify.com)
-
-以及最重要的：[Bilibili](https://www.bilibili.com/)。在此表示感谢！（鞠躬）
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=bbplayer-app%2FBBPlayer&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=bbplayer-app/BBPlayer&type=date&theme=dark&legend=top-left&sealed_token=dX4uwZ7hHGaVsselUSXuc8sw1gVheSsQ-1WqJT_RWHZlQlGbnnxQ0tbT5Cmw8kJqwylH9pIZvI0AtnFj7rG3t3XxSUKCAuCK4AiBmKAmkksc1v9-hczB1ogKJEVVF_MrHS0DXPODyp_ZSG9fddCPA-oWZ_1zFWAGIwQSOQ6t3r-SLvzhHujJB-n7GJQ3" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=bbplayer-app/BBPlayer&type=date&legend=top-left&sealed_token=dX4uwZ7hHGaVsselUSXuc8sw1gVheSsQ-1WqJT_RWHZlQlGbnnxQ0tbT5Cmw8kJqwylH9pIZvI0AtnFj7rG3t3XxSUKCAuCK4AiBmKAmkksc1v9-hczB1ogKJEVVF_MrHS0DXPODyp_ZSG9fddCPA-oWZ_1zFWAGIwQSOQ6t3r-SLvzhHujJB-n7GJQ3" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=bbplayer-app/BBPlayer&type=date&legend=top-left&sealed_token=dX4uwZ7hHGaVsselUSXuc8sw1gVheSsQ-1WqJT_RWHZlQlGbnnxQ0tbT5Cmw8kJqwylH9pIZvI0AtnFj7rG3t3XxSUKCAuCK4AiBmKAmkksc1v9-hczB1ogKJEVVF_MrHS0DXPODyp_ZSG9fddCPA-oWZ_1zFWAGIwQSOQ6t3r-SLvzhHujJB-n7GJQ3" />
- </picture>
-</a>
+源码遵循 [MIT 许可证](LICENSE)。依赖、图标和运行时遵循各自许可，Windows 包包含 Electron 与 Chromium 的授权文件。
 
 ## 免责声明
 
-BBPlayer 是第三方开源项目，与哔哩哔哩（Bilibili）及文中提到的其他平台没有任何关联。BBPlayer 本身不提供、不托管任何音视频内容，所有内容均来自 Bilibili，版权归原作者所有。
-
-## 许可
-
-[MIT](./LICENSE) © Roitium
+本项目与所列音乐平台无官方合作关系。请仅访问、播放或保存有权使用的内容，并遵守平台条款和适用法律。第三方服务可能调整或终止接口。项目不提供付费内容解锁、DRM 绕过或音乐文件分发服务。
