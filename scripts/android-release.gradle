@@ -1,0 +1,24 @@
+// 私有分支使用独立的 Android 包名和本地密钥；不修改预览和上游构建。
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.pluginManager.withPlugin('com.android.application') {
+            project.androidComponents.finalizeDsl { android ->
+                def path = System.getenv('MY_BBPLAYER_STORE')
+                def password = System.getenv('MY_BBPLAYER_PASSWORD')
+                if (!path || !password || !new File(path).isFile()) {
+                    throw new GradleException("缺少 My-BBPlayer 本地签名配置")
+                }
+                def signing = android.signingConfigs.create('mybbplayer')
+                signing.storeFile = new File(path)
+                signing.storePassword = password
+                signing.keyAlias = 'mybbplayer'
+                signing.keyPassword = password
+                android.buildTypes.getByName('release').signingConfig = signing
+                android.defaultConfig.applicationId = 'com.lsj4396.mybbplayer'
+                def pkg = new groovy.json.JsonSlurper().parse(new File(project.rootDir.parentFile, 'package.json'))
+                android.defaultConfig.versionName = pkg.version
+                android.defaultConfig.versionCode = Integer.parseInt(System.getenv('VERSION_CODE'))
+            }
+        }
+    }
+}

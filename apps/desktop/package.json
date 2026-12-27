@@ -1,6 +1,6 @@
 {
 	"name": "@bbplayer/desktop",
-	"version": "0.1.5",
+	"version": "2.11.0",
 	"private": true,
 	"dependencies": {
 		"fractional-indexing": "^4.0.0",

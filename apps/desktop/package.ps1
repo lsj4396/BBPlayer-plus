@@ -19,3 +19,9 @@ Move-Item -LiteralPath "$target\electron.exe" -Destination "$target\BBPlayer.exe
 New-Item -ItemType Directory -Path "$target\resources\app" -Force | Out-Null
 Copy-Item -Path ".\dist\*" -Destination "$target\resources\app" -Recurse -Force
 Write-Output "$target\BBPlayer.exe"
+
+$appVersion = (Get-Content -LiteralPath "$PSScriptRoot/package.json" -Raw | ConvertFrom-Json).version
+$zip = Join-Path $out "My-BBPlayer-$appVersion-win-x64.zip"
+tar.exe -a -cf $zip -C $out BBPlayer-win-x64
+if ($LASTEXITCODE) { throw 'ZIP packaging failed' }
+Write-Output $zip

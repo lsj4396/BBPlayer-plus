@@ -17,6 +17,7 @@ import bootSplashColors from './boot-splash-colors.json'
 import { version } from './package.json'
 
 const IS_DEV = process.env.APP_VARIANT === 'development'
+const IS_FORK = process.env.APP_VARIANT === 'fork'
 const IS_PREVIEW = process.env.APP_VARIANT === 'preview'
 
 // 只有官方构建才连接 BBPlayer 的更新服务。从源码直接构建（包括下游二次开发）
@@ -87,6 +88,8 @@ const getVersionCode = (): number => {
 const versionCode = getVersionCode()
 
 const getUniqueIdentifier = () => {
+	if (IS_FORK) return 'com.lsj4396.mybbplayer'
+
 	if (IS_DEV) {
 		return 'com.roitium.bbplayer.dev'
 	}
@@ -107,7 +110,7 @@ const getAppName = () => {
 		return 'BBPlayer (Preview)'
 	}
 
-	return 'BBPlayer'
+	return IS_FORK ? 'My-BBPlayer' : 'BBPlayer'
 }
 
 // oxlint-disable-next-line @typescript-eslint/no-unused-vars
