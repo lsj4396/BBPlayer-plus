@@ -7,17 +7,21 @@ import { kugouApi } from '@/lib/api/kugou/api'
 import { neteaseApi } from '@/lib/api/netease/api'
 import { qqMusicApi } from '@/lib/api/qqmusic/api'
 import { externalPlaylistService as external } from '@/lib/services/externalPlaylistService'
-import { loadMusicChart } from '@/lib/services/musicChart'
 import { searchMusicPage } from '@/lib/services/musicSearch'
-import {
-	loadPlatformChart,
-	chartCandidates,
-} from '@/lib/services/platformCharts'
+import { chartCandidates } from '@/lib/services/platformCharts'
 import { importTitle } from '@/lib/utils/importTitle'
 import { parseExternalPlaylistInfo } from '@/lib/utils/playlistUrlParser'
 import { parseDurationString } from '@/utils/time'
 
 import { fetch, bilibiliApiClient } from './bridge'
+import {
+	loadPlaylist,
+	loadPopular,
+	imageUrl,
+	loadCharts,
+	loadChartTracks,
+	searchPlaylists,
+} from './playlists.mjs'
 
 const providers = { netease: neteaseApi, qqmusic: qqMusicApi, kugou: kugouApi }
 export async function unwrap(promise) {
@@ -59,15 +63,17 @@ export async function resolve(t) {
 	if (!/^BV[a-zA-Z0-9]{10}$/.test(t.bvid)) throw Error('无效的 BV 号')
 	if (Number.isSafeInteger(t.cid) && t.cid > 0) return t
 	const info = await unwrap(bili.getVideoDetails(t))
-	return {
-		...t,
-		cid: info.cid || info.pages[0].cid,
-		duration: info.pages[0]?.duration || t.duration,
-	}
+	const part = Number(t.part || 1)
+	const page =
+		info.pages?.find((p) => p.page === part) ??
+		(part === 1 ? info.pages?.[0] : undefined)
+	const cid = page?.cid || (part === 1 && info.cid)
+	if (!cid) throw Error('所选分 P 已不存在，请重新选择')
+	return { ...t, cid, duration: page?.duration || t.duration }
 }
 async function search(query, page = 1) {
 	let q = query.trim()
-	const short = q.match(/https?:\/\/b23\.tv\/([\w-]+)/i)
+	const short = q.match(/(?:^|\s|https?:\/\/)b23\.tv\/([\w-]+)/i)
 	if (short) {
 		const r = await fetch('https://b23.tv/' + short[1], { redirect: 'manual' })
 		q = r.headers.get('location') || ''
@@ -143,17 +149,22 @@ export const catalog = {
 	async liked(bvid) {
 		return (await unwrap(bili.checkVideoIsThumbUp({ bvid }))) === 1
 	},
-	// 只读取 B 站合集元数据，打开歌单后再根据分 P 展示曲目。
-	async popular(topic) {
-		const keyword = (topic === '全部' ? '' : topic + ' ') + '音乐 歌单 合集'
-		const { result } = await unwrap(bili.searchVideos({ keyword, page: 1 }))
-		return result
-			.filter((v) => parseDurationString(v.duration) >= 600)
-			.map((v) => ({ ...track(v), views: Number(v.play) || 0 }))
-			.sort((a, b) => b.views - a.views)
-	},
-	platformChart: (source, previous, refresh) =>
-		loadPlatformChart(source, previous, refresh),
+	popular: (source) => loadPopular(fetch, source),
+	popularTracks: (source, id, page) =>
+		loadPlaylist(
+			fetch,
+			source,
+			id,
+			page,
+			source === 'netease'
+				? (playlistId, platform) =>
+						unwrap(external.fetchExternalPlaylist(playlistId, platform))
+				: undefined,
+		),
+	charts: (source) => loadCharts(fetch, source),
+	chartTracks: (source, id, page) => loadChartTracks(fetch, source, id, page),
+	playlistSearch: (source, query, page) =>
+		searchPlaylists(fetch, source, query, page),
 	async chartMatches(song) {
 		const choices = await chartCandidates(song)
 		return choices.map(({ video, score }) => ({
@@ -161,21 +172,6 @@ export const catalog = {
 			author: video.author,
 			score,
 		}))
-	},
-	async chart(previous, refresh) {
-		const snapshot = await loadMusicChart(previous, refresh)
-		return {
-			...snapshot,
-			items: snapshot.items.map((v) => ({
-				...track(v),
-				aid: v.aid,
-				pubdate: v.pubdate,
-				stat: v.stat,
-				tname: v.tname,
-				owner: v.owner,
-				pic: v.pic,
-			})),
-		}
 	},
 	search,
 	async account() {
@@ -204,7 +200,7 @@ export const catalog = {
 					title: f.title,
 					id: f.id,
 					kind: f.attr === 22 ? 'folder' : 'season',
-					cover: f.cover,
+					cover: imageUrl(f.cover),
 				}))
 			case 'season':
 				return tracks(
@@ -290,6 +286,7 @@ export const catalog = {
 		const res = await external.matchExternalPlaylist(
 			songs,
 			(n, total, { track: song, matchedVideo: v }, i) =>
+				!controller.signal.aborted &&
 				progress({ i, n, total, video: v ? track(v, song) : null }),
 			{ signal: controller.signal },
 		)

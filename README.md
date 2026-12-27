@@ -2,7 +2,7 @@
 
 **[下载最新版本](https://github.com/lsj4396/my-bbplayer/releases/latest) · [历史版本](https://github.com/lsj4396/my-bbplayer/releases) · [反馈问题](https://github.com/lsj4396/my-bbplayer/issues)**
 
-[2.11.0](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.0) · Windows x64 / Android ARM64 · [MIT](LICENSE)
+[Windows x64 2.11.1](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.1) · [Android ARM64 2.11.0](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.0) · [MIT](LICENSE)
 
 My-BBPlayer 是基于 BBPlayer 独立维护的音乐播放器。这个分支把原有的移动端收听体验带到 Windows，在两端统一搜索、收藏和排队操作。你可以通过歌曲名或歌手查找音乐信息，再从可访问的 B 站视频中选择版本。
 
@@ -14,18 +14,20 @@ My-BBPlayer 是基于 BBPlayer 独立维护的音乐播放器。这个分支把�
 
 | 使用环境 | 选择附件 | 安装方式 |
 | --- | --- | --- |
-| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.0/My-BBPlayer-2.11.0-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-win-x64\BBPlayer.exe`。请保留同目录的运行库、授权文件和 resources。 |
+| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.1/My-BBPlayer-2.11.1-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-win-x64\BBPlayer.exe`。请保留同目录的运行库、授权文件和 resources。 |
 | Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.0/My-BBPlayer-2.11.0-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
 
 Windows 包未做 Authenticode 签名。升级前在系统托盘退出旧版，备份歌单，再将新版解压到新目录。桌面版沿用原有的 BBPlayer Desktop 本机数据目录。Android 使用独立签名和包名 `com.lsj4396.mybbplayer`，可与原版或预览版共存。首次切换请先在旧应用中备份，再在新应用里恢复兼容的数据。后续升级使用同一签名的较新 APK 覆盖安装。请通过本仓库 Releases 更新。
 
 ## 二次开发新增与改进
 
-[四平台榜单](#四个平台的热门榜单) · [聚合搜索](#聚合搜索与作者联动) · [歌单导入](#歌单导入与-b-站音源匹配) · [播放与队列](#播放页和列表快捷操作) · [歌词与字幕](#严格匹配歌词与字幕回退) · [Windows](#windows-桌面客户端) · [Android](#android-适配与原版功能)
+[音乐排行榜](#音乐排行榜) · [聚合搜索](#聚合搜索与作者联动) · [歌单导入](#歌单导入与-b-站音源匹配) · [播放与队列](#播放页和列表快捷操作) · [歌词与字幕](#严格匹配歌词与字幕回退) · [Windows](#windows-桌面客户端) · [Android](#android-适配与原版功能)
 
-### 四个平台的热门榜单
+### 音乐排行榜
 
-Windows 打开 **音乐库 → 热门榜单**，Android 打开 **搜索 → 热门歌曲榜**　在同一页面切换四个榜单，紧凑列表展示排名、封面、曲名和作者。点歌曲可播放或选择音源，行尾可直接收藏、安排下一首或下载。
+在 Windows 2.11.1 中打开 **音乐库 → 排行榜**，选择 QQ 音乐、酷狗音乐或网易云音乐，即可浏览平台公开目录中的各类榜单和原始排名。Windows 端移除了 B 站热门榜单，仍保留 B 站音源匹配。
+
+Android 在 **搜索 → 热门歌曲榜** 切换以下四个榜单。
 
 | 榜单 | 排名和收录范围 |
 | --- | --- |
@@ -76,10 +78,11 @@ Windows 打开 **音乐库 → 热门榜单**，Android 打开 **搜索 → 热�
 
 | 主导航 | 可用功能 |
 | --- | --- |
-| 音乐库 | 切换四个热榜，按分类浏览热门歌单。热门歌单从 B 站公开搜索结果中筛选至少 10 分钟的音乐合集，按播放量排序，可展开分 P |
+| 音乐库 | 切换三平台排行榜，按播放量降序浏览热门歌单。顶部切换到「歌单」可按名称同时搜索三家平台，在歌单内可筛选歌曲和歌手 |
 | 本地音乐 | 查看已缓存歌曲、播放历史，查看播放排行和听歌统计，导出 M4A、删除缓存或清空历史 |
 | B 站相关 | 网页登录，查看订阅合集、稍后再看、关注的 UP 主及收藏夹，可从歌曲打开视频、分 P 或作者投稿 |
-| 我的歌单 | 管理我喜欢和自建歌单，新建、导入、整理、导出或共享歌单 |
+| 我喜欢 | 直接打开收藏的歌曲，查看曲目数和总时长，批量播放或整理 |
+| 我的歌单 | 管理自建歌单，新建、导入、整理、导出或共享歌单 |
 | 设置 | 独立页面管理播放、外观、音效、定时暂停、本机数据和 WebDAV 备份 |
 
 - **播放与音效**　支持进度拖动、前后跳转 15 秒、0.5 至 3 倍速、音量和静音、播放位置记忆、首选音质（含 Hi-Res，取决于音源和账号权限）、响度均衡、八段均衡器、深浅主题及首选歌词源。
@@ -112,7 +115,8 @@ Android 在底部导航和大屏侧栏增加独立「设置」入口，沿用原
 
 Windows 的音乐库与搜索页，内容随平台返回结果变化。
 
-![Windows 热门榜单](docs/screenshots/win-chart.png)
+![Windows 三平台排行榜](docs/screenshots/win-chart.png)
+![Windows 按名称搜索歌单](docs/screenshots/win-playlists.png)
 ![Windows 聚合搜索](docs/screenshots/win-search.png)
 
 Android 16 模拟器上的搜索和独立设置页。
@@ -137,8 +141,8 @@ Android 16 模拟器上的搜索和独立设置页。
 pnpm install --frozen-lockfile
 pnpm type-check
 pnpm lint
-node --test apps/desktop/regression.test.mjs
 pnpm desktop:win
+node --test apps/desktop/regression.test.mjs apps/desktop/renderer.test.mjs apps/desktop/storage.test.mjs
 ```
 
 桌面产物在 `apps/desktop/out`。打包会校验 Electron 运行时的 SHA-256，离线用法见[桌面端说明](apps/desktop/README.md)。
@@ -153,7 +157,7 @@ pwsh -NoProfile -File scripts/android-release.ps1 -CreateKey
 
 ## 版本与反馈
 
-[2.11.0 更新日志](CHANGELOG.md)记录此次调整、构建校验和测试范围。[提交问题](https://github.com/lsj4396/my-bbplayer/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
+[2.11.1 更新日志](CHANGELOG.md)记录此次调整、构建校验和测试范围。[提交问题](https://github.com/lsj4396/my-bbplayer/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
 
 ## 原项目与致谢
 

@@ -49,7 +49,18 @@ function sliceStream(body, start, end) {
 }
 
 async function localMedia(file, range, signal) {
-	const { size } = await stat(file)
+	let size
+
+	try {
+		size = (await stat(file)).size
+	} catch (error) {
+		return new Response(null, {
+			status: error.code === 'ENOENT' ? 404 : 500,
+			headers: mediaHeaders,
+		})
+	}
+
+	if (!size) return new Response(null, { status: 404, headers: mediaHeaders })
 	const span = range ? bounds(range, size) : { start: 0, end: size - 1 }
 	const headers = new Headers(mediaHeaders)
 	headers.set('Accept-Ranges', 'bytes')
@@ -88,7 +99,11 @@ function relay(res, range) {
 	const size = res.status === 206 ? Number(partial?.[3]) : length
 
 	if (!Number.isSafeInteger(size) || size < 1) {
-		if (res.status === 200 && (!range || range === 'bytes=0-'))
+		if (
+			res.status === 200 &&
+			!res.headers.has('content-length') &&
+			(!range || range === 'bytes=0-')
+		)
 			return new Response(res.body, { headers: mediaHeaders })
 
 		return
@@ -132,6 +147,8 @@ export async function serveMedia(request, item, fetcher, headers) {
 	if (!item) return new Response(null, { status: 404 })
 	const range = request.headers.get('range')
 
+	if (request.signal.aborted) return new Response(null, { status: 499 })
+
 	if (item.file) return localMedia(item.file, range, request.signal)
 
 	for (const url of item.urls) {
@@ -160,5 +177,8 @@ export async function serveMedia(request, item, fetcher, headers) {
 		}
 	}
 
-	return new Response(null, { status: 502, headers: mediaHeaders })
+	return new Response(null, {
+		status: request.signal.aborted ? 499 : 502,
+		headers: mediaHeaders,
+	})
 }

@@ -1,6 +1,6 @@
 {
 	"name": "@bbplayer/desktop",
-	"version": "2.11.0",
+	"version": "2.11.1",
 	"private": true,
 	"dependencies": {
 		"fractional-indexing": "^4.0.0",
@@ -8,6 +8,7 @@
 		"neverthrow": "^8.2.0"
 	},
 	"devDependencies": {
-		"esbuild": "0.28.2"
+		"esbuild": "0.28.2",
+		"jsdom": "20.0.3"
 	}
 }

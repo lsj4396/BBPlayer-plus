@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto'
 import {
 	createWriteStream,
-	existsSync,
+	statSync,
 	mkdirSync,
 	readFileSync,
 	renameSync,
@@ -28,6 +28,7 @@ import { site, biliSession, fetch, BILIBILI_WEB_USER_AGENT } from './bridge'
 import { catalog, stream } from './catalog'
 import { serveMedia } from './media.mjs'
 import { shared } from './shared'
+import { libraryStore } from './store.mjs'
 import { tagAudio } from './tags'
 
 protocol.registerSchemesAsPrivileged([
@@ -44,7 +45,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 const root = app.getPath('userData'),
 	cache = join(root, 'audio'),
-	library = join(root, 'library.json')
+	library = libraryStore(join(root, 'library.json'))
 const resources = new Map(),
 	headers = { Referer: site, 'User-Agent': BILIBILI_WEB_USER_AGENT }
 let main,
@@ -53,7 +54,8 @@ let main,
 	tray,
 	quitting = false
 const emit = (key, value) => {
-	if (!main?.isDestroyed()) main.webContents.send('event', key, value)
+	if (main && !main.isDestroyed() && !main.webContents.isDestroyed())
+		main.webContents.send('event', key, value)
 }
 function cachePath(t) {
 	return join(
@@ -63,10 +65,17 @@ function cachePath(t) {
 			.digest('hex') + '.m4a',
 	)
 }
-function save(file, value) {
-	const tmp = file + '.tmp'
-	writeFileSync(tmp, JSON.stringify(value))
-	renameSync(tmp, file)
+function fromMain(e) {
+	return (
+		main &&
+		!main.isDestroyed() &&
+		e.sender === main.webContents &&
+		e.senderFrame === main.webContents.mainFrame
+	)
+}
+function cached(file) {
+	const stat = statSync(file, { throwIfNoEntry: false })
+	return stat?.isFile() && stat.size > 0
 }
 const prefs = {
 	sandbox: true,
@@ -128,18 +137,18 @@ async function media(request) {
 const actions = {
 	shared,
 	...catalog,
-	match: (songs) => catalog.match(songs, (data) => emit('match', data)),
+	match: (songs, job) =>
+		catalog.match(songs, (data) => emit('match', { ...data, job })),
 	login: signIn,
 	async logout() {
 		await biliSession().clearStorageData()
 		emit('account')
 	},
-	load: () =>
-		existsSync(library) ? JSON.parse(readFileSync(library, 'utf8')) : null,
-	save: (data) => save(library, data),
+	load: () => library.load((message) => emit('warning', message)),
+	save: library.save,
 	async open(t, quality) {
 		const file = cachePath(t)
-		const local = existsSync(file)
+		const local = cached(file)
 		const item = local
 			? { quality: '离线', resolved: t }
 			: await stream(t, quality)
@@ -155,19 +164,35 @@ const actions = {
 	},
 	async download(t, quality) {
 		const target = cachePath(t)
-		if (existsSync(target)) return
+		if (cached(target)) return
 		const info = await stream(t, quality)
 		const res = await net.fetch(info.url, { headers, credentials: 'omit' })
-		if (!res.ok || !res.body) throw Error('缓存失败 ' + res.status)
+		if (
+			res.status !== 200 ||
+			!res.body ||
+			/^(text\/|application\/(?:json|xml))/i.test(
+				res.headers.get('content-type') || '',
+			)
+		) {
+			await res.body?.cancel().catch(() => {})
+			throw Error('缓存失败，音频响应无效 ' + res.status)
+		}
 		const tmp = target + '.' + randomUUID()
 		try {
 			await pipeline(res.body, createWriteStream(tmp))
+			const size = statSync(tmp).size
+			const expected = Number(res.headers.get('content-length'))
+			if (
+				!size ||
+				(expected && !res.headers.get('content-encoding') && size !== expected)
+			)
+				throw Error('缓存文件不完整')
 			renameSync(tmp, target)
 		} finally {
 			rmSync(tmp, { force: true })
 		}
 	},
-	offline: (items) => items.filter((t) => existsSync(cachePath(t))),
+	offline: (items) => items.filter((t) => cached(cachePath(t))),
 	remove: (t) => rmSync(cachePath(t), { force: true }),
 	async export(t, lyrics) {
 		const { filePath } = await dialog.showSaveDialog(main, {
@@ -187,11 +212,12 @@ const actions = {
 			filters: [
 				{
 					name: '桌面备份、歌单和歌词',
-					extensions: ['json', 'lrc', 'spl', 'txt'],
+					extensions: ['json', 'bak', 'lrc', 'spl', 'txt'],
 				},
 			],
 		})
-		if (filePaths[0]) return readFileSync(filePaths[0], 'utf8')
+		if (filePaths[0])
+			return readFileSync(filePaths[0], 'utf8').replace(/^\uFEFF/, '')
 	},
 	async dav(url, user, password, data) {
 		const target = new URL(url)
@@ -265,15 +291,21 @@ else {
 		protocol.handle('bbmedia', media)
 		for (const s of [session.defaultSession, biliSession()])
 			s.setPermissionRequestHandler((_w, _p, callback) => callback(false))
+		// 退出时等待最后一次写盘，避免渲染进程销毁后丢失防抖窗口内的修改。
+		ipcMain.on('flush-library', (e, data) => {
+			try {
+				if (!fromMain(e)) throw Error('未知窗口')
+				library.save(data)
+				e.returnValue = true
+			} catch (error) {
+				e.returnValue = false
+				if (fromMain(e)) dialog.showErrorBox('音乐库未能保存', error.message)
+			}
+		})
 		ipcMain.handle('player', (e, key, ...args) => {
 			if (e.sender === overlay?.webContents && key === 'float' && !args[0])
 				return actions.float(false)
-			if (
-				e.sender !== main.webContents ||
-				e.senderFrame !== main.webContents.mainFrame ||
-				!Object.hasOwn(actions, key)
-			)
-				throw Error('未知操作')
+			if (!fromMain(e) || !Object.hasOwn(actions, key)) throw Error('未知操作')
 			return actions[key](...args)
 		})
 		const icon = join(__dirname, 'icon.png')

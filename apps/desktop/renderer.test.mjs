@@ -1,0 +1,856 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+
+const { JSDOM } = createRequire(import.meta.url)('jsdom')
+
+const read = (file) =>
+	readFileSync(new URL('./dist/' + file, import.meta.url), 'utf8')
+
+const tick = () => new Promise((resolve) => setImmediate(resolve))
+
+const song = (n) => ({
+	title: '曲目' + n,
+	bvid: 'BV' + String(n).padStart(10, '0'),
+	artist: '作者',
+	duration: 180,
+})
+
+const outside = (n) => ({
+	key: 'qqmusic:' + n,
+	source: 'qqmusic',
+	title: '外部' + n,
+	artists: ['示例'],
+	duration: 100000,
+	rank: n,
+})
+
+const rows = (n) => Array.from({ length: n }, (_, i) => song(i + 1))
+
+async function start(t, data = {}, handlers = {}) {
+	const dom = new JSDOM(read('index.html'), {
+		url: 'https://example.invalid',
+		runScripts: 'outside-only',
+		pretendToBeVisual: true,
+	})
+
+	const w = dom.window,
+		d = w.document
+
+	t.after(() => w.close())
+
+	const one = (s) => d.querySelector(s),
+		all = (s) => Array.from(d.querySelectorAll(s))
+
+	const click = async (target) => {
+		const el = target instanceof w.HTMLElement ? target : one(target)
+		assert.ok(el, String(target))
+		el.click()
+		await tick()
+	}
+
+	const nav = (id) => click('[data-section="' + id + '"]')
+
+	const search = async (q) => {
+		one('#keyword').value = q
+		one('#search').dispatchEvent(new w.Event('submit'))
+		await tick()
+	}
+
+	const submit = async (values) => {
+		for (const [name, value] of Object.entries(values))
+			one('#fields [name="' + name + '"]').value = value
+		one('#modal').dispatchEvent(new w.Event('submit', { cancelable: true }))
+		await tick()
+	}
+
+	const audio = d.createElement('audio')
+	let paused = true
+	Object.defineProperty(audio, 'paused', { get: () => paused })
+	audio.pause = () => {
+		if (!paused) {
+			paused = true
+			audio.onpause()
+		}
+	}
+
+	audio.play = async () => {
+		paused = false
+		audio.onplay()
+	}
+
+	audio.load = () => {}
+
+	w.Audio = function () {
+		return audio
+	}
+
+	w.AudioContext = class {
+		resume = async () => {}
+		createGain = () => ({
+			gain: {},
+			frequency: {},
+			Q: {},
+			connect: (node) => node,
+		})
+		createBiquadFilter = this.createGain
+		createMediaElementSource = this.createGain
+	}
+	w.MediaMetadata = function (fields) {
+		Object.assign(this, fields)
+	}
+
+	w.HTMLElement.prototype.scrollIntoView = () => {}
+
+	w.HTMLDialogElement.prototype.showModal = function () {
+		this.open = true
+	}
+
+	w.HTMLDialogElement.prototype.close = function (v) {
+		this.open = false
+		this.returnValue = v
+		this.onclose?.()
+	}
+
+	w.matchMedia = () => ({ matches: false })
+	w.navigator.mediaSession = { setActionHandler() {} }
+	const calls = []
+
+	const api = {
+		load: () => data,
+		account: () => null,
+		charts: () => new Promise(() => {}),
+		candidates: () => [],
+		videoText: () => ({ subs: [] }),
+		offline: (x) => x,
+		open: (track) => ({ src: 'bbmedia://audio/' + track.bvid, track }),
+		...handlers,
+	}
+
+	w.player = {
+		onEvent: () => {},
+		flush: (db) => calls.push(['flush', structuredClone(db)]),
+		call: async (name, ...args) => {
+			calls.push([name, ...args])
+
+			return api[name]?.(...args)
+		},
+	}
+	w.eval(read('app.js'))
+	await tick()
+
+	return { one, all, click, nav, submit, audio, calls, w, search }
+}
+
+test('按最近一次播放排序，排行次数不改变收藏的歌手名', async (t) => {
+	const history = [1, 2, 1].map((i, n) => ({ t: song(i), date: n, seconds: 1 }))
+	const lists = [{ name: '我喜欢', items: [] }]
+	const { nav, click, all } = await start(t, { history, lists })
+	await nav('local')
+	await click('#sections button:last-child')
+	assert.deepEqual(
+		all('.row b').map((b) => b.textContent),
+		['曲目1', '曲目2'],
+	)
+	await click('#commands button:last-child')
+	await click('.row [data-action=heart]')
+	assert.equal(lists[0].items[0].artist, '作者')
+})
+
+for (const playing of [true, false])
+	test('队列移除当前及最后一首，保留播放状态 ' + playing, async (t) => {
+		const { click, submit, one, audio } = await start(t, {
+			queue: rows(3),
+			index: 1,
+		})
+
+		if (playing) await click('#play')
+		await click('#queue')
+
+		const remove = async () => {
+			await click('.row > button:last-child')
+			await submit({ action: 'remove' })
+		}
+
+		await remove()
+		assert.equal(one('#mini b').textContent, '曲目2')
+		await remove()
+		assert.equal(one('#mini b').textContent, '曲目3')
+		assert.equal(audio.paused, !playing)
+		await remove()
+		assert.ok(one('#mini').disabled)
+		assert.ok(audio.paused)
+		assert.equal(audio.getAttribute('src'), null)
+	})
+
+test('快速退出仍提交最后一次收藏', async (t) => {
+	const { nav, click, w, calls } = await start(t, {
+		lists: [{ name: '我喜欢', items: rows(1) }],
+	})
+
+	await nav('liked')
+	await click('.row [data-action=heart]')
+	w.dispatchEvent(new w.Event('beforeunload'))
+	assert.equal(
+		calls.findLast((c) => c[0] === 'flush')?.[1].lists[0].items.length,
+		0,
+	)
+})
+
+test('输入 AV 完整链接按视频解析且后退取消搜索', async (t) => {
+	const { one, click, search, calls } = await start(
+		t,
+		{},
+		{ search: () => rows(1), musicSearch: () => new Promise(() => {}) },
+	)
+
+	await search('https://www.bilibili.com/video/av123?p=2')
+	assert.equal(one('.row b')?.textContent, '曲目1')
+	await search('测试')
+	const before = calls.length
+	await click('#previousPage')
+	assert.ok(calls.slice(before).some((c) => c[0] === 'cancelSearch'))
+})
+
+test('外部歌曲匹配晚到时不抢播，切换页面后不弹出音源选择', async (t) => {
+	const first = Promise.withResolvers()
+
+	const { search, click, all, one, nav } = await start(
+		t,
+		{},
+		{
+			musicSearch: () => ({
+				songs: [outside(1), outside(2)],
+				users: [],
+				failed: [],
+				more: false,
+			}),
+			chartMatches: (s) =>
+				s.rank === 1 ? first.promise : [{ score: 1, track: song(2) }],
+		},
+	)
+
+	await search('歌名')
+	const buttons = all('.platform-song button.grow')
+	await click(buttons[0])
+	await click(buttons[1])
+	assert.equal(one('#mini b').textContent, '曲目2')
+	first.resolve([{ score: 1, track: song(1) }])
+	await tick()
+	assert.equal(one('#mini b').textContent, '曲目2')
+	await nav('liked')
+	assert.equal(one('dialog').open, false)
+})
+
+test('重访搜索页后更换版本，收藏和下一首都使用新版本', async (t) => {
+	const lists = [{ name: '我喜欢', items: [] }]
+
+	const { search, click, all, submit, nav, one } = await start(
+		t,
+		{ lists },
+		{
+			musicSearch: () => ({
+				songs: [outside(1)],
+				users: [],
+				failed: [],
+				more: false,
+			}),
+			chartMatches: () =>
+				rows(2).map((track) => ({ score: 1, track, author: '测试' })),
+		},
+	)
+
+	await search('歌名')
+	await click('.row .grow')
+	await nav('mine')
+	await search('歌名')
+	await click(all('.row button').find((el) => el.textContent === '选版本'))
+	await submit({ index: 1 })
+	assert.equal(one('#mini b').textContent, '曲目2')
+	await click('.row [data-action=heart]')
+	assert.equal(lists[0].items[0].bvid, song(2).bvid)
+	await click('.row [data-icon=next]')
+	assert.equal(one('#toast').textContent, '正在播放这首歌')
+})
+
+test('旧的在线请求失败或返回后不会改写新曲目的媒体地址', async (t) => {
+	const first = Promise.withResolvers()
+
+	const { nav, all, click, audio, one } = await start(
+		t,
+		{ lists: [{ name: '我喜欢', items: rows(2) }] },
+		{
+			open: (track) =>
+				track.title === '曲目1'
+					? first.promise
+					: { src: 'bbmedia://audio/two', track },
+		},
+	)
+
+	await nav('liked')
+	const buttons = all('.row .grow')
+	await click(buttons[0])
+	await click(buttons[1])
+	first.resolve({ src: 'bbmedia://audio/one', track: song(1) })
+	await tick()
+	assert.equal(audio.src, 'bbmedia://audio/two')
+	assert.equal(one('#mini b').textContent, '曲目2')
+})
+
+test('启动时清理丢失的缓存记录，删除缓存后可再次缓存', async (t) => {
+	const tracks = rows(2)
+	let disk = tracks.slice(0, 1)
+
+	const { click, submit, nav, all, one } = await start(
+		t,
+		{ downloads: tracks, lists: [{ name: '我喜欢', items: tracks }] },
+		{
+			offline: () => disk,
+			remove: () => {
+				disk = []
+			},
+		},
+	)
+
+	await nav('liked')
+	assert.deepEqual(
+		all('.row [data-action=download]').map((b) => b.disabled),
+		[true, false],
+	)
+	await nav('local')
+	await click('.row > button:nth-last-child(2)')
+	await submit({ action: 'erase' })
+	assert.ok(one('.empty'))
+	await nav('liked')
+	assert.ok(!one('.row [data-action=download]').disabled)
+})
+
+test('删除歌单的最后一曲后数量、底栏收藏按钮与空状态一致', async (t) => {
+	const { nav, click, one } = await start(t, {
+		lists: [{ name: '我喜欢', items: rows(1) }],
+		queue: rows(1),
+	})
+
+	await nav('liked')
+	await click('.row [data-action=heart]')
+	assert.equal(one('#likedCount').textContent, '0')
+	assert.equal(
+		one('#now [data-action=heart]').getAttribute('aria-pressed'),
+		'false',
+	)
+	assert.ok(one('.empty'))
+})
+
+test('从队列中切换曲目不应把新队列覆盖成未匹配的空结果', async (t) => {
+	const item = { song: outside(1), title: '未匹配' }
+
+	const { click, audio, one } = await start(
+		t,
+		{ queue: [song(1), item], index: 0 },
+		{ chartMatches: () => [] },
+	)
+
+	await click('#play')
+	await click('#next')
+	assert.equal(one('#mini b').textContent, '曲目1')
+	assert.equal(audio.paused, false)
+})
+
+test('队列中未匹配的歌曲可直接移除，不发起网络匹配', async (t) => {
+	const item = { song: outside(1), title: '未匹配' }
+
+	const { click, submit, all, calls } = await start(t, {
+		queue: [song(1), item],
+	})
+
+	await click('#queue')
+	await click(all('.row > button:last-child')[1])
+	await submit({ action: 'remove' })
+	assert.equal(all('.row').length, 1)
+	assert.ok(!calls.some((c) => c[0] === 'chartMatches'))
+})
+
+test('编辑正在播放的歌曲后标题和歌手同步更新，不重新播放', async (t) => {
+	const { click, submit, nav, one, calls } = await start(t, {
+		lists: [{ name: '我喜欢', items: rows(1) }],
+	})
+
+	await nav('liked')
+	await click('.row .grow')
+	await click('.row > button:last-child')
+	await submit({ action: 'edit' })
+	await submit({ title: '新标题', artist: '新作者' })
+	assert.equal(one('#mini b').textContent, '新标题')
+	assert.equal(one('#author').textContent, '新作者')
+	assert.equal(calls.filter((c) => c[0] === 'open').length, 1)
+})
+
+test('播放暂停时手动拖动的进度在退出时一并保存', async (t) => {
+	const { one, w, calls, audio } = await start(t, { queue: rows(1) })
+	Object.defineProperty(audio, 'duration', { value: 180 })
+	audio.ontimeupdate()
+	const seek = one('#seek')
+	seek.value = '46'
+	seek.dispatchEvent(new w.Event('input'))
+	w.dispatchEvent(new w.Event('beforeunload'))
+	const data = calls.findLast((c) => c[0] === 'flush')[1]
+	assert.equal(data.position[song(1).bvid + ':1'], 46)
+})
+
+test('切换页面后迟到的源选择请求不弹窗', async (t) => {
+	const channel = Promise.withResolvers()
+
+	const { search, click, nav, one } = await start(
+		t,
+		{},
+		{
+			musicSearch: () => ({
+				songs: [outside(1)],
+				users: [],
+				failed: [],
+				more: false,
+			}),
+			chartMatches: () => channel.promise,
+		},
+	)
+
+	await search('测试')
+	await click('.row .grow')
+	await nav('mine')
+	channel.resolve([{ score: 0, track: song(2) }])
+	await tick()
+	assert.ok(!one('dialog').open)
+	assert.equal(one('#nav [aria-current]').dataset.section, 'mine')
+})
+
+test('读取外部歌单期间离开页面，不打断当前操作且允许继续导入', async (t) => {
+	const channel = Promise.withResolvers()
+
+	const { click, nav, one, submit } = await start(
+		t,
+		{},
+		{ playlist: () => channel.promise },
+	)
+
+	await nav('mine')
+	await click('#import')
+	await submit({ link: 'playlist' })
+	await nav('liked')
+	channel.resolve({ playlist: { title: '待导入' }, tracks: [outside(1)] })
+	await tick()
+	assert.equal(one('#nav [aria-current]').dataset.section, 'liked')
+	await nav('mine')
+	assert.equal(one('#import').textContent, '继续导入')
+	await click('#import')
+	assert.equal(one('h1').textContent, '待导入')
+})
+
+test('音源打开前暂停，迟到的媒体响应不能自动开播', async (t) => {
+	const response = Promise.withResolvers()
+
+	const { nav, click, one, audio } = await start(
+		t,
+		{ lists: [{ name: '我喜欢', items: rows(1) }] },
+		{ open: () => response.promise },
+	)
+
+	await nav('liked')
+	await click('.row .grow')
+	assert.equal(one('#play').title, '暂停')
+	await click('#play')
+	response.resolve({ src: 'bbmedia://audio/test', track: song(1) })
+	await tick()
+	assert.equal(one('#play').title, '播放')
+	assert.equal(audio.paused, true)
+	await click('#play')
+	assert.equal(audio.paused, false)
+})
+
+test('热门歌单只展示三平台，使用独立缓存并忽略迟到的响应', async (t) => {
+	const qq = Promise.withResolvers()
+
+	const { click, all, one, calls } = await start(
+		t,
+		{},
+		{
+			popular: (source) =>
+				source === 'qq'
+					? qq.promise
+					: [{ id: '42', title: source, views: 101, author: '作者' }],
+		},
+	)
+
+	await click('#sections button:last-child')
+	assert.deepEqual(
+		all('.playlist-tabs b').map((el) => el.textContent),
+		['QQ 音乐', '酷狗音乐', '网易云音乐'],
+	)
+	assert.equal(one('.playlist-tabs [aria-pressed=true]').dataset.source, 'qq')
+	await click('[data-source=kugou]')
+	qq.resolve([{ id: '42', title: 'QQ' }])
+	await tick()
+	assert.equal(one('.cover-card b').textContent, 'kugou')
+	await click('[data-source=netease]')
+	assert.equal(one('.cover-card b').textContent, 'netease')
+	await click('[data-source=kugou]')
+	assert.equal(one('.cover-card b').textContent, 'kugou')
+	assert.deepEqual(
+		calls.filter((c) => c[0] === 'popular').map((c) => c[1]),
+		['qq', 'kugou', 'netease'],
+	)
+	assert.ok(
+		!calls.some((c) =>
+			['search', 'collection', 'candidates', 'chartMatches'].includes(c[0]),
+		),
+	)
+})
+
+test('平台歌单详情使用歌曲自己的封面、歌手和队列，分页去重，返回保留所选来源', async (t) => {
+	const { click, one, all, calls, w } = await start(
+		t,
+		{},
+		{
+			popular: (source) => [{ id: '42', title: source, author: '编辑' }],
+			popularTracks: (_source, _id, n) => ({
+				items: (n === 1 ? [1, 2] : [2, 3]).map((i) => ({
+					...outside(i),
+					artists: ['歌手' + i],
+					coverUrl: 'https://a.gtimg.cn/' + i + '.jpg',
+				})),
+				total: 3,
+				more: n === 1,
+			}),
+			chartMatches: (s) => [
+				{
+					score: 10,
+					track: {
+						...song(1),
+						title: s.title,
+						artist: s.artists[0],
+						cover: s.coverUrl,
+					},
+				},
+			],
+		},
+	)
+
+	await click('#sections button:last-child')
+	await click('[data-source=kugou]')
+	await click('.cover-card')
+	assert.equal(one('.playlist-intro h1').textContent, 'kugou')
+	assert.equal(one('.playlist-intro .primary').textContent, '播放已加载歌曲')
+	assert.equal(one('.row img').src, 'https://a.gtimg.cn/1.jpg')
+	assert.match(all('.row .grow small')[1].textContent, /歌手2/)
+	assert.ok(!calls.some((c) => c[0] === 'chartMatches'))
+	await click('.load-more')
+	assert.equal(one('.load-more'), null)
+	assert.equal(one('.playlist-intro .primary').textContent, '播放全部')
+	assert.equal(all('.row').length, 3)
+	assert.deepEqual(
+		calls.filter((c) => c[0] === 'popularTracks'),
+		[
+			['popularTracks', 'kugou', '42', 1],
+			['popularTracks', 'kugou', '42', 2],
+		],
+	)
+	await click('.playlist-intro .primary')
+	assert.equal(one('#mini b').textContent, '外部1')
+	w.dispatchEvent(new w.Event('beforeunload'))
+	assert.equal(calls.findLast((c) => c[0] === 'flush')[1].queue.length, 3)
+	await click('#commands button')
+	assert.equal(
+		one('.playlist-tabs [aria-pressed=true]').dataset.source,
+		'kugou',
+	)
+})
+
+test('平台故障可重试，刷新失败保留同平台歌单，离开后不再展示迟到的歌曲', async (t) => {
+	let attempts = 0
+	const pending = Promise.withResolvers()
+
+	const { click, nav, one } = await start(
+		t,
+		{},
+		{
+			popular: () => {
+				if (++attempts !== 2) throw Error('请求失败')
+
+				return [{ id: '5', title: '恢复' }]
+			},
+			popularTracks: () => pending.promise,
+		},
+	)
+
+	await click('#sections button:last-child')
+	await click('.empty button')
+	await click('#commands button')
+	assert.equal(one('.cover-card b').textContent, '恢复')
+	await click('.cover-card')
+	await nav('liked')
+	pending.resolve({ items: [outside(1)] })
+	await tick()
+	assert.equal(one('.platform-song'), null)
+})
+
+test('订阅合集缺失或失效封面使用默认图标，仍可打开', async (t) => {
+	const { nav, click, all, w, calls } = await start(
+		t,
+		{},
+		{
+			account: () => ({ mid: 1, name: '测试' }),
+			browse: (kind) =>
+				kind === 'subs'
+					? [
+							{ kind: 'season', id: 1, title: '无封面' },
+							{
+								kind: 'folder',
+								id: 2,
+								title: '失效',
+								cover: 'https://i.hdslb.com/missing.jpg',
+							},
+							{
+								kind: 'season',
+								id: 3,
+								title: '正常',
+								cover: 'https://i.hdslb.com/3.jpg',
+							},
+						]
+					: [],
+		},
+	)
+
+	await nav('bili')
+	const [empty, broken, ok] = all('.cover-card')
+	assert.ok(empty.querySelector('.collection-icon'))
+	broken.querySelector('img').dispatchEvent(new w.Event('error'))
+	assert.ok(broken.querySelector('.collection-icon'))
+	assert.equal(ok.querySelector('img').src, 'https://i.hdslb.com/3.jpg')
+	await click(broken)
+	assert.deepEqual(
+		calls.findLast((c) => c[0] === 'browse'),
+		['browse', 'folder', 2, 1],
+	)
+})
+
+test('历史关键词按输入过滤、高亮与转义，键盘选取和关闭不误触搜索', async (t) => {
+	const { one, all, w, click, calls } = await start(
+		t,
+		{ searchHistory: ['甲', 'A<em>BC', 'ABC'] },
+		{
+			musicSearch: () => ({ songs: [], users: [], failed: [], more: false }),
+		},
+	)
+
+	const field = one('#keyword')
+	field.focus()
+	assert.equal(all('.recent-query').length, 3)
+	field.value = 'bc'
+	field.dispatchEvent(new w.Event('input'))
+	assert.equal(all('.recent-query').length, 2)
+	assert.equal(one('.recent-query mark').textContent, 'BC')
+	assert.equal(one('.recent-query em'), null)
+
+	const key = (k) =>
+		w.document.activeElement.dispatchEvent(
+			new w.KeyboardEvent('keydown', {
+				key: k,
+				bubbles: true,
+				cancelable: true,
+			}),
+		)
+
+	key('ArrowDown')
+	assert.equal(w.document.activeElement, one('.recent-query'))
+	key('Escape')
+	assert.ok(one('#keywords').hidden)
+	assert.equal(field.value, 'bc')
+	field.dispatchEvent(
+		new w.KeyboardEvent('keydown', {
+			code: 'KeyK',
+			ctrlKey: true,
+			bubbles: true,
+			cancelable: true,
+		}),
+	)
+	assert.equal(one('#keywords').hidden, false)
+	assert.equal(all('.recent-query').length, 3)
+	assert.equal(field.selectionEnd, 2)
+	field.dispatchEvent(new w.Event('input'))
+	key('ArrowDown')
+	key('ArrowUp')
+	assert.equal(w.document.activeElement, field)
+	assert.equal(all('.recent-query').length, 2)
+	key('ArrowUp')
+	await click(w.document.activeElement)
+	assert.deepEqual(
+		calls.findLast((c) => c[0] === 'musicSearch'),
+		['musicSearch', 'ABC', 'all', 1],
+	)
+	assert.ok(one('#keywords').hidden)
+	field.focus()
+	await click(field)
+	field.blur()
+	assert.ok(one('#keywords').hidden)
+})
+
+test('单条删除、清空取消与确认可持久化，空历史不显示面板', async (t) => {
+	const { one, all, w, click, submit, calls } = await start(t, {
+		searchHistory: ['旧记录', '保留'],
+	})
+
+	const field = one('#keyword')
+	field.focus()
+	await click('.recent-remove')
+	assert.equal(all('.recent-query').length, 1)
+	assert.equal(one('.recent-query').textContent, '保留')
+	await click('#clearKeywords')
+	await click('#dismiss')
+	await click(field)
+	assert.equal(all('.recent-query').length, 1)
+	await click('#clearKeywords')
+	await submit({})
+	await click(field)
+	assert.ok(one('#keywords').hidden)
+	w.dispatchEvent(new w.Event('beforeunload'))
+	assert.equal(
+		calls.findLast((c) => c[0] === 'flush')[1].searchHistory.length,
+		0,
+	)
+	assert.ok(!calls.some((c) => c[0] === 'musicSearch'))
+})
+
+test('排行榜按平台切换，保留巅峰榜分组且不再请求 B 站榜单', async (t) => {
+	const { one, all, click, calls } = await start(
+		t,
+		{},
+		{
+			charts: (source) => [
+				{
+					id: '27',
+					title: source + '新歌榜',
+					author: source === 'qq' ? '巅峰榜' : '',
+				},
+			],
+			chartTracks: () => ({ items: [outside(1)], total: 1 }),
+		},
+	)
+
+	await tick()
+	assert.equal(one('#sections button').textContent, '排行榜')
+	assert.deepEqual(
+		all('.chart-tabs button').map((b) => b.dataset.source),
+		['qq', 'kugou', 'netease'],
+	)
+	assert.equal(one('.collection-heading').textContent, '巅峰榜')
+	await click('[data-source="kugou"]')
+	await click('.rank-grid button')
+	assert.equal(one('.playlist-intro h1').textContent, 'kugou新歌榜')
+	assert.equal(one('.platform-song b').textContent, '外部1')
+	assert.deepEqual(
+		calls.find((c) => c[0] === 'chartTracks'),
+		['chartTracks', 'kugou', '27', 1],
+	)
+	await click('#commands button:last-child')
+	assert.equal(one('.rank-grid b').textContent, 'kugou新歌榜')
+	assert.ok(!calls.some((c) => c[0] === 'chart' || c[1] === 'bilibili'))
+})
+
+test('同页歌单搜索独立重试、翻页、返回原页，分页条位于滚动区外', async (t) => {
+	let offline = true
+
+	const { one, all, click, search, nav, calls } = await start(
+		t,
+		{},
+		{
+			playlistSearch: (s, q, n) => {
+				if (s === 'kugou' && offline) throw Error('离线')
+
+				return { items: [{ id: '42', title: s + q + n }], more: n === 1 }
+			},
+			popularTracks: () => ({ items: [outside(1)], total: 1 }),
+		},
+	)
+
+	one('#searchKind').value = 'playlist'
+	await search('民谣')
+	assert.equal(all('.search-group').length, 3)
+	assert.deepEqual(
+		all('.cover-card b').map((b) => b.textContent),
+		['qq民谣1', 'netease民谣1'],
+	)
+	offline = false
+	await click('.search-group:not(:has(.covers)) button')
+	assert.equal(all('.cover-card').length, 3)
+	assert.ok(one('#view + #pager button').disabled)
+	await click('#pager button:last-child')
+	assert.equal(one('.cover-card b').textContent, 'qq民谣2')
+	assert.ok(one('#pager button:last-child').disabled)
+	await click('.cover-card')
+	assert.equal(one('#pager').childElementCount, 0)
+	await click('#commands button')
+	assert.equal(one('.cover-card b').textContent, 'qq民谣2')
+	await click('#pager button')
+	assert.equal(one('.cover-card b').textContent, 'qq民谣1')
+	await nav('liked')
+	assert.equal(one('#pager').childElementCount, 0)
+	assert.ok(!calls.some((c) => c[0] === 'musicSearch'))
+})
+
+test('平台歌单内搜索自动查找后续页，清空恢复原序，加入队列仅包含匹配项', async (t) => {
+	const { one, all, w, click, calls } = await start(
+		t,
+		{},
+		{
+			popular: () => [{ id: '8', title: '测试' }],
+			popularTracks: (_s, _id, n) => ({
+				items: [{ ...outside(n), artists: ['乐队' + n] }],
+				more: n < 3,
+				total: 3,
+			}),
+		},
+	)
+
+	await click('#sections button:last-child')
+	await click('.cover-card')
+	const field = one('.song-filter')
+	field.value = '乐队3'
+	field.dispatchEvent(new w.Event('input'))
+	await tick()
+	assert.equal(all('.row').length, 1)
+	assert.equal(one('.row b').textContent, '外部3')
+	assert.equal(one('.place').textContent, '03')
+	await click('.playlist-intro .tools button:last-child')
+	w.dispatchEvent(new w.Event('beforeunload'))
+	assert.deepEqual(
+		calls.findLast((c) => c[0] === 'flush')[1].queue.map((v) => v.title),
+		['外部3'],
+	)
+	field.value = ''
+	field.dispatchEvent(new w.Event('input'))
+	assert.deepEqual(
+		all('.row b').map((b) => b.textContent),
+		['外部1', '外部2', '外部3'],
+	)
+})
+
+test('本地歌单按歌手过滤后删除选中项，保留隐藏曲目', async (t) => {
+	const list = { name: '我喜欢', items: rows(3) }
+	list.items[1].artist = 'The BAND'
+	const { one, all, w, click, nav, submit } = await start(t, { lists: [list] })
+	await nav('liked')
+	const field = one('.song-filter')
+	field.value = 'band'
+	field.dispatchEvent(new w.Event('input'))
+	assert.deepEqual(
+		all('.row:not([hidden]) b').map((b) => b.textContent),
+		['曲目2'],
+	)
+	await click('.row:not([hidden]) input')
+	await click('.batch button:last-child')
+	await submit({})
+	assert.deepEqual(
+		list.items.map((x) => x.title),
+		['曲目1', '曲目3'],
+	)
+})

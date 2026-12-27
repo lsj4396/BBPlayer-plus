@@ -4,7 +4,7 @@
 		<meta charset="utf-8" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.hdslb.com https://*.music.126.net https://*.gtimg.com https://*.gtimg.cn https://*.qq.com https://*.kugou.com; media-src bbmedia:"
+			content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.hdslb.com https://*.music.126.net https://*.gtimg.com https://*.gtimg.cn https://*.qq.com https://*.qpic.cn https://*.kugou.com https://*.kgimg.com; media-src bbmedia:"
 		/>
 		<title>BBPlayer</title>
 		<link
@@ -71,6 +71,13 @@
 					id="search"
 					role="search"
 				>
+					<select
+						id="searchKind"
+						aria-label="搜索类型"
+					>
+						<option value="music">音乐</option>
+						<option value="playlist">歌单</option>
+					</select>
 					<button aria-label="搜索">
 						<svg viewBox="0 0 24 24">
 							<circle
@@ -84,11 +91,40 @@
 					<input
 						type="search"
 						id="keyword"
-						list="keywords"
+						autocomplete="off"
+						aria-controls="keywords"
+						aria-expanded="false"
+						role="combobox"
+						aria-haspopup="dialog"
 						aria-label="搜索音乐"
-						placeholder="搜索音乐、BV 号或 B 站链接"
+						placeholder="歌名、BV 号或链接"
 						required
-					/><kbd>Ctrl K</kbd> <datalist id="keywords"></datalist>
+					/><kbd>Ctrl K</kbd>
+					<div
+						id="keywords"
+						role="dialog"
+						aria-label="搜索历史"
+						hidden
+					>
+						<div class="recent-head">
+							<strong>搜索历史</strong>
+							<button
+								id="clearKeywords"
+								type="button"
+								aria-label="清空搜索历史"
+							>
+								<svg
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path
+										d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"
+									/></svg
+								>清空
+							</button>
+						</div>
+						<div id="recentItems"></div>
+					</div>
 				</form>
 				<button id="account">
 					<svg viewBox="0 0 24 24">
@@ -128,6 +164,10 @@
 				></div>
 			</div>
 			<div id="view"></div>
+			<nav
+				id="pager"
+				aria-label="分页"
+			></nav>
 		</main>
 		<section
 			id="panel"

@@ -11,6 +11,13 @@ import { sameSongTitle } from '../mobile/src/lib/utils/songTitle.ts'
 
 import { sameTitle, cachedLyrics, exactLyrics } from './src/lyrics.mjs'
 import { serveMedia } from './src/media.mjs'
+import {
+	loadPlaylist,
+	loadPopular,
+	searchPlaylists,
+	loadCharts,
+	loadChartTracks,
+} from './src/playlists.mjs'
 
 const request = (range) =>
 	new Request('bbmedia://audio/test', { headers: { Range: range } })
@@ -328,4 +335,430 @@ test('聚合搜索隔离失败，跨平台保留同名项，按来源去重并�
 	const pending = searchMusicPage('样本', 'netease', 1, controller.signal)
 	controller.abort()
 	await assert.rejects(pending, /取消/)
+})
+
+const jsonResponse = (data) => async () => Response.json(data)
+
+test('热门歌单平台返回值统一映射，忽略无效 ID、重复歌单和空标题', async () => {
+	const qq = await loadPopular(
+		jsonResponse({
+			data: {
+				list: [
+					{
+						dissid: '100',
+						dissname: '甲 &amp; 乙',
+						creator: { name: '编辑' },
+						imgurl: '//a.gtimg.cn/cover.jpg',
+						listennum: 123,
+					},
+					{ dissid: '100', dissname: '重复' },
+					{ dissid: 'null', dissname: '错误' },
+					{ dissid: '21', dissname: '  ' },
+				],
+			},
+		}),
+		'qq',
+	)
+
+	assert.deepEqual(qq, [
+		{
+			id: '100',
+			title: '甲 & 乙',
+			author: '编辑',
+			views: 123,
+			count: 0,
+			cover: 'https://a.gtimg.cn/cover.jpg',
+		},
+	])
+
+	const kg = await loadPopular(
+		jsonResponse({
+			plist: {
+				list: {
+					info: [
+						{
+							specialid: 10,
+							specialname: '示例',
+							imgurl: 'http://p.kugou.com/{size}/p.jpg',
+						},
+					],
+				},
+			},
+		}),
+		'kugou',
+	)
+
+	assert.equal(kg[0].cover, 'https://p.kugou.com/400/p.jpg')
+
+	const ne = await loadPopular(
+		jsonResponse({
+			playlists: [
+				{ id: 9, name: '示例', trackCount: 35, creator: { nickname: '编辑' } },
+			],
+		}),
+		'netease',
+	)
+
+	assert.equal(ne[0].count, 35)
+	assert.equal(ne[0].author, '编辑')
+	await assert.rejects(
+		loadPopular(jsonResponse({}), 'bilibili'),
+		/未知歌单平台/,
+	)
+	await assert.rejects(
+		loadPlaylist(jsonResponse({}), 'qq', '3?fake'),
+		/无效歌单/,
+	)
+	await assert.rejects(
+		loadPlaylist(jsonResponse({}), 'bilibili', '33'),
+		/无效歌单/,
+	)
+})
+
+test('平台歌单详情保留歌名、合作歌手、版本和毫秒时长，按平台区分歌曲标识', async () => {
+	const qq = await loadPlaylist(
+		async (url) => {
+			const data = JSON.parse(new URL(url).searchParams.get('data'))
+			assert.equal(data.req.param.song_begin, 100)
+
+			return Response.json({
+				req: {
+					data: {
+						total_song_num: 225,
+						songlist: [
+							{
+								mid: '12',
+								name: '示例 (Live)',
+								singer: [{ name: '甲' }, { name: '乙' }],
+								album: { mid: 'album1' },
+								interval: 190,
+							},
+						],
+					},
+				},
+			})
+		},
+		'qq',
+		'23',
+		2,
+	)
+
+	assert.equal(qq.items[0].key, 'qqmusic:12')
+	assert.equal(qq.items[0].title, '示例 (Live)')
+	assert.deepEqual(qq.items[0].artists, ['甲', '乙'])
+	assert.equal(qq.items[0].duration, 190000)
+	assert.match(qq.items[0].coverUrl, /album1.jpg$/)
+	assert.equal(qq.more, true)
+
+	const kg = await loadPlaylist(
+		jsonResponse({
+			data: {
+				info: [
+					{
+						hash: '12',
+						filename: '甲 - 乙 - 丙',
+						duration: 195,
+						album_sizable_cover: '//p.kugou.com/{size}/1.jpg',
+					},
+				],
+			},
+		}),
+		'kugou',
+		'2',
+	)
+
+	assert.equal(kg.items[0].key, 'kugou:12')
+	assert.equal(kg.items[0].title, '乙 - 丙')
+	assert.deepEqual(kg.items[0].artists, ['甲'])
+	assert.equal(kg.items[0].duration, 195000)
+	assert.equal(kg.items[0].coverUrl, 'https://p.kugou.com/400/1.jpg')
+
+	const net = await loadPlaylist(
+		jsonResponse({
+			result: {
+				tracks: [
+					{
+						id: 12,
+						name: '测试',
+						artists: [{ name: '丙' }],
+						album: { name: '专辑' },
+						duration: 200000,
+					},
+				],
+			},
+		}),
+		'netease',
+		'5',
+	)
+
+	assert.equal(net.items[0].key, 'netease:12')
+	assert.equal(net.items[0].duration, 200000)
+	assert.equal(net.items[0].album, '专辑')
+	assert.equal(net.more, false)
+})
+
+test('详情接口不可用时仅尝试同平台已有的歌单导入接口', async () => {
+	const result = await loadPlaylist(
+		jsonResponse({}),
+		'qq',
+		'99',
+		1,
+		async (id, source) => {
+			assert.equal(source, 'qq')
+			assert.equal(id, '99')
+
+			return {
+				tracks: [{ title: '回退', artists: ['歌手'], duration: 300000 }],
+				playlist: { trackCount: 1 },
+			}
+		},
+	)
+
+	assert.equal(result.items[0].title, '回退')
+	assert.equal(result.more, false)
+})
+
+test('酷狗列表和歌单详情的主入口失败后可回退到同平台的另一种响应', async () => {
+	const hosts = []
+
+	const fetch = async (url) => {
+		hosts.push(new URL(url).hostname)
+
+		if (url.includes('index&json=true'))
+			return Response.json({
+				plist: { list: { info: [{ specialid: 98, specialname: '示例' }] } },
+			})
+
+		if (url.includes('/plist/list/98?'))
+			return Response.json({
+				list: {
+					list: {
+						info: [{ hash: 'demo', filename: '甲 - 歌名', duration: 180 }],
+					},
+				},
+			})
+
+		return Response.json({}, { status: 503 })
+	}
+
+	const [item] = await loadPopular(fetch, 'kugou')
+	const tracks = await loadPlaylist(fetch, 'kugou', item.id)
+	assert.ok(hosts.every((host) => host.endsWith('.kugou.com')))
+	assert.equal(tracks.items[0].title, '歌名')
+	assert.equal(tracks.more, false)
+})
+
+test('按名称搜索歌单，按各平台规则传递页码，热门按数值降序', async () => {
+	const examples = [
+		[
+			'qq',
+			'page_no',
+			'1',
+			{
+				data: {
+					sum: 25,
+					list: [
+						{ dissid: 1, dissname: '乐队', song_count: 13, listennum: 99 },
+					],
+				},
+			},
+		],
+		[
+			'kugou',
+			'page',
+			'2',
+			{
+				status: 1,
+				data: {
+					total: 25,
+					info: [
+						{ specialid: 1, specialname: '乐队', songcount: 13, playcount: 99 },
+					],
+				},
+			},
+		],
+		[
+			'netease',
+			'offset',
+			'12',
+			{
+				result: {
+					playlistCount: 25,
+					playlists: [{ id: 1, name: '乐队', trackCount: 13, playCount: 99 }],
+				},
+			},
+		],
+	]
+
+	for (const [source, param, number, response] of examples) {
+		const r = await searchPlaylists(
+			async (url) => {
+				const params = new URL(url).searchParams
+				assert.equal(params.get(param), number)
+				assert.ok([...params.values()].includes('乐队 & 现场'))
+
+				return Response.json(response)
+			},
+			source,
+			'乐队 & 现场',
+			2,
+		)
+
+		assert.equal(r.more, true)
+		assert.equal(r.items[0].count, 13)
+		assert.equal(r.items[0].views, 99)
+	}
+
+	const sorted = await loadPopular(
+		jsonResponse({
+			playlists: [
+				{ id: 1, name: '甲', playCount: '90' },
+				{ id: 2, name: '乙', playCount: '1000' },
+				{ id: 3, name: '丙' },
+			],
+		}),
+		'netease',
+	)
+
+	assert.deepEqual(
+		sorted.map((v) => v.id),
+		['2', '1', '3'],
+	)
+	await assert.rejects(searchPlaylists(jsonResponse({}), 'bilibili', '乐队', 1))
+})
+
+test('从动态榜单目录读取不同平台的 ID，榜单详情保留原序和分页', async () => {
+	const qq = await loadCharts(
+		jsonResponse({
+			req: {
+				data: {
+					group: [
+						{
+							groupName: '巅峰榜',
+							toplist: [
+								{ topId: 27, title: '新歌榜' },
+								{ topId: 27, title: '重复' },
+							],
+						},
+					],
+				},
+			},
+		}),
+		'qq',
+	)
+
+	assert.equal(qq.length, 1)
+	assert.equal(qq[0].author, '巅峰榜')
+
+	const kg = await loadCharts(
+		jsonResponse({
+			rank: {
+				list: [
+					{
+						rankid: 9,
+						rankname: '地区榜',
+						children: [{ rankid: 10, rankname: '子榜' }],
+					},
+				],
+			},
+		}),
+		'kugou',
+	)
+
+	assert.equal(kg[1].title, '子榜')
+
+	const net = await loadCharts(
+		jsonResponse({ list: [{ id: 333, name: '原创榜' }] }),
+		'netease',
+	)
+
+	assert.equal(net[0].id, '333')
+
+	const detail = await loadChartTracks(
+		async (url) => {
+			const { req } = JSON.parse(new URL(url).searchParams.get('data'))
+			assert.deepEqual(req.param, { topid: 27, offset: 100, num: 100 })
+
+			return Response.json({
+				req: {
+					data: {
+						data: { totalNum: 230 },
+						songInfoList: [
+							{ name: '乙', mid: '2' },
+							{ name: '甲', mid: '1' },
+						],
+					},
+				},
+			})
+		},
+		'qq',
+		qq[0].id,
+		2,
+	)
+
+	assert.deepEqual(
+		detail.items.map((s) => s.title),
+		['乙', '甲'],
+	)
+	assert.equal(detail.more, true)
+	await assert.rejects(loadChartTracks(jsonResponse({}), 'bilibili', '1'))
+})
+
+test('网易云仅返回少量曲目时，按歌单 ID 顺序补齐后续页', async () => {
+	const trackIds = Array.from({ length: 102 }, (_, i) => ({ id: i + 1 }))
+
+	const fetch = async (url) => {
+		if (url.includes('/playlist/detail'))
+			return Response.json({
+				playlist: { tracks: [{ id: 1, name: '第一首' }], trackIds },
+			})
+		const ids = JSON.parse(new URL(url).searchParams.get('ids'))
+
+		return Response.json({
+			songs: ids.toReversed().map((id) => ({ id, name: '曲' + id })),
+		})
+	}
+
+	const a = await loadPlaylist(fetch, 'netease', '111')
+	const b = await loadPlaylist(fetch, 'netease', '111', 2)
+	assert.equal(a.items.length, 100)
+	assert.equal(a.items[0].title, '曲1')
+	assert.equal(a.more, true)
+	assert.equal(b.more, false)
+	assert.deepEqual(
+		b.items.map((t) => t.title),
+		['曲101', '曲102'],
+	)
+})
+
+test('QQ 歌单备用接口按平台 ID 区分同名、等长的两个版本', async () => {
+	const result = await loadPlaylist(
+		async (url) => {
+			if (!url.includes('playlist_cp'))
+				return Response.json({ req: { code: 40000 } })
+
+			return Response.json({
+				data: {
+					cdlist: [
+						{
+							songnum: 2,
+							songlist: ['one', 'two'].map((mid) => ({
+								mid,
+								name: '同名',
+								interval: 180,
+								singer: [{ name: '歌手' }],
+							})),
+						},
+					],
+				},
+			})
+		},
+		'qq',
+		'123',
+	)
+
+	assert.deepEqual(
+		result.items.map((v) => v.key),
+		['qqmusic:one', 'qqmusic:two'],
+	)
 })

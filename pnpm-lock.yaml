@@ -114,6 +114,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      jsdom:
+        specifier: 20.0.3
+        version: 20.0.3(supports-color@10.2.2)
 
   apps/docs:
     devDependencies:
