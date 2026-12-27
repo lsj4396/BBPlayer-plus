@@ -502,6 +502,11 @@ const Lyrics = memo(function Lyrics({
 			testID='player-lyrics-view'
 			onLayout={({ nativeEvent }) => setPageHeight(nativeEvent.layout.height)}
 		>
+			{lyrics.subtitleLabel && (
+				<Text style={{ textAlign: 'center', color: colors.onSurfaceVariant }}>
+					B 站字幕 · {lyrics.subtitleLabel}
+				</Text>
+			)}
 			<View style={styles.lyricsContent}>
 				{showNativeLyrics ? (
 					renderNativeLyrics()

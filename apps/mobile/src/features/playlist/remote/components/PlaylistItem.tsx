@@ -1,11 +1,12 @@
 import { Icon as ExpoIcon } from '@expo/ui'
 import { memo } from 'react'
+import { Pressable } from 'react-native'
 import { StyleSheet, useColorScheme, View } from 'react-native'
-import { Touchable } from 'react-native-gesture-handler'
 import { Icon, Surface, Text, useTheme } from 'react-native-paper'
 
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
 import { MenuView } from '@/components/common/FunctionalMenu'
+import QuickActions from '@/components/common/QuickActions'
 import UniversalCheckbox from '@/components/common/UniversalCheckbox'
 import { VariantPlainText } from '@/components/common/VariantPlainText'
 import useIsCurrentTrack from '@/hooks/player/useIsCurrentTrack'
@@ -40,6 +41,7 @@ export interface TrackNecessaryData {
 }
 
 interface TrackListItemProps {
+	actionTrack?: import('@/types/core/media').Track
 	index: number
 	onTrackPress: () => void
 	menuItems: TrackMenuItem[]
@@ -88,6 +90,7 @@ const HighlightedText = ({
  */
 export const TrackListItem = memo(function TrackListItem({
 	index,
+	actionTrack,
 	onTrackPress,
 	menuItems,
 	showCoverImage = true,
@@ -113,8 +116,8 @@ export const TrackListItem = memo(function TrackListItem({
 	const highlighted = (isCurrentTrack && !selectMode) || isSelected
 
 	return (
-		<Touchable
-			androidRipple={{}}
+		<Pressable
+			android_ripple={{}}
 			style={[
 				styles.rectButton,
 				{
@@ -135,7 +138,6 @@ export const TrackListItem = memo(function TrackListItem({
 					return
 				}
 
-				if (isCurrentTrack) return
 				onTrackPress()
 			}}
 			onLongPress={() => {
@@ -217,11 +219,13 @@ export const TrackListItem = memo(function TrackListItem({
 						</View>
 					</View>
 
-					{/* Context Menu */}
+					{!disabled && !selectMode && actionTrack && (
+						<QuickActions track={actionTrack} />
+					)}
 					{!disabled && !selectMode && (
 						<MenuView {...menuActions}>
-							<Touchable
-								androidRipple={{}}
+							<Pressable
+								android_ripple={{}}
 								style={styles.menuButton}
 							>
 								<Icon
@@ -229,12 +233,12 @@ export const TrackListItem = memo(function TrackListItem({
 									size={20}
 									color={colors.primary}
 								/>
-							</Touchable>
+							</Pressable>
 						</MenuView>
 					)}
 				</View>
 			</Surface>
-		</Touchable>
+		</Pressable>
 	)
 })
 

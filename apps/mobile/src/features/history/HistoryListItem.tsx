@@ -1,14 +1,14 @@
 import { memo } from 'react'
+import { Pressable } from 'react-native'
 import { useColorScheme, View } from 'react-native'
-import { Touchable } from 'react-native-gesture-handler'
 import { Text, useTheme } from 'react-native-paper'
 
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
+import QuickActions, { playFromList } from '@/components/common/QuickActions'
 import useIsCurrentTrack from '@/hooks/player/useIsCurrentTrack'
 import { LIST_ITEM_COVER_SIZE } from '@/theme/dimensions'
 import type { Track } from '@/types/core/media'
 import { resolveTrackCover } from '@/utils/imageUrl'
-import { addToQueue } from '@/utils/player'
 import { formatDurationToHHMMSS } from '@/utils/time'
 
 interface HistoryListItemProps {
@@ -16,11 +16,13 @@ interface HistoryListItemProps {
 		track: Track
 		playCount: number
 	}
+	tracks: readonly { track: Track }[]
 	index: number
 }
 
 export const HistoryListItem = memo(function HistoryListItem({
 	item,
+	tracks,
 	index,
 }: HistoryListItemProps) {
 	const { colors } = useTheme()
@@ -28,9 +30,9 @@ export const HistoryListItem = memo(function HistoryListItem({
 	const isCurrentTrack = useIsCurrentTrack(item.track.uniqueKey)
 
 	return (
-		<Touchable
+		<Pressable
 			testID='history-item'
-			androidRipple={{}}
+			android_ripple={{}}
 			style={{
 				backgroundColor: isCurrentTrack
 					? dark
@@ -41,14 +43,10 @@ export const HistoryListItem = memo(function HistoryListItem({
 				paddingHorizontal: 8,
 			}}
 			onPress={() => {
-				if (isCurrentTrack) return
-				void addToQueue({
-					tracks: [item.track],
-					clearQueue: false,
-					playNow: true,
-					playNext: false,
-					startFromKey: item.track.uniqueKey,
-				})
+				void playFromList(
+					tracks.map((row) => row.track),
+					item.track,
+				)
 			}}
 		>
 			<View
@@ -74,14 +72,12 @@ export const HistoryListItem = memo(function HistoryListItem({
 						{index + 1}
 					</Text>
 				</View>
-
 				<CoverWithPlaceHolder
 					id={item.track.uniqueKey}
 					title={item.track.title}
 					cover={resolveTrackCover(item.track.uniqueKey, item.track.coverUrl)}
 					size={LIST_ITEM_COVER_SIZE}
 				/>
-
 				<View style={{ marginLeft: 12, flex: 1, marginRight: 4 }}>
 					<Text variant='bodySmall'>{item.track.title}</Text>
 					<View
@@ -119,7 +115,7 @@ export const HistoryListItem = memo(function HistoryListItem({
 						</Text>
 					</View>
 				</View>
-
+				<QuickActions track={item.track} />{' '}
 				<View style={{ alignItems: 'flex-end' }}>
 					<Text
 						variant='bodyMedium'
@@ -135,6 +131,6 @@ export const HistoryListItem = memo(function HistoryListItem({
 					</Text>
 				</View>
 			</View>
-		</Touchable>
+		</Pressable>
 	)
 })

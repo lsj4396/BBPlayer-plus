@@ -15,6 +15,7 @@ import SquircleView from 'react-native-fast-squircle'
 import { Text, TouchableRipple, useTheme } from 'react-native-paper'
 
 import IconButton from '@/components/common/IconButton'
+import QuickActions from '@/components/common/QuickActions'
 import SkinThumbUpBurst from '@/features/player/components/visuals/SkinThumbUpBurst'
 import { SpectrumVisualizer } from '@/features/player/components/visuals/SpectrumVisualizer'
 import { useThumbUpVideo } from '@/hooks/mutations/bilibili/video'
@@ -254,6 +255,10 @@ export function TrackInfo({
 							</TouchableRipple>
 						)}
 					</View>
+					<QuickActions
+						track={currentTrack}
+						player
+					/>
 					{isBilibiliVideo && (
 						<View style={styles.thumbUpButtonContainer}>
 							<SkinThumbUpBurst
@@ -262,7 +267,7 @@ export function TrackInfo({
 							/>
 							<IconButton
 								testID='player-thumb-up'
-								icon={isThumbUp ? 'heart' : 'heart-outline'}
+								icon={isThumbUp ? 'thumb-up' : 'thumb-up-outline'}
 								size={24}
 								iconColor={isThumbUp ? colors.error : colors.onSurfaceVariant}
 								onPress={onThumbUpPress}

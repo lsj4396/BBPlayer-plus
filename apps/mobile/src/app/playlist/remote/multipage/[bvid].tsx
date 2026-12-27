@@ -237,6 +237,7 @@ export default function MultipagePage() {
 
 			return (
 				<FlashingTrackListItem
+					actionTrack={item}
 					shouldFlash={itemId === cid || resumeFlashKey !== undefined}
 					flashKey={resumeFlashKey}
 					index={index}

@@ -15,12 +15,14 @@ import {
 	PlaylistTrackListSkeleton,
 	TrackListItemSkeletonGroup,
 } from '@/features/playlist/skeletons/PlaylistSkeleton'
+import { MusicSearch, SourceBar } from '@/features/search/MusicSearch'
 import { useSearchHistory } from '@/features/search/useSearchHistory'
 import { useSearchResults } from '@/hooks/queries/bilibili/search'
 import { useScreenTransitionReady } from '@/hooks/router/useScreenTransitionReady'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useDoubleTapScrollToTop } from '@/hooks/ui/useDoubleTapScrollToTop'
 import { MAX_WIDTH } from '@/hooks/ui/useResponsiveLayout'
+import type { MusicSource } from '@/lib/services/musicSearch'
 import type { BilibiliSearchVideo } from '@/types/apis/bilibili'
 import type { BilibiliTrack, Track } from '@/types/core/media'
 import { toastAndLogError } from '@/utils/error-handling'
@@ -61,7 +63,17 @@ const mapApiItemToTrack = (apiItem: BilibiliSearchVideo): BilibiliTrack => {
 export default function SearchResultsPage() {
 	const isListReady = useScreenTransitionReady()
 	const { colors } = useTheme()
-	const { query } = useLocalSearchParams<{ query: string }>()
+
+	const { query, source: initial } = useLocalSearchParams<{
+		query: string
+		source?: string
+	}>()
+
+	const [source, setSource] = useState<MusicSource>(
+		initial === 'up' ? 'up' : 'all',
+	)
+
+	const [revision, refresh] = useState(0)
 	const router = useRouter()
 
 	const { selected, selectMode, toggle, enterSelectMode } = useTrackSelection()
@@ -101,7 +113,7 @@ export default function SearchResultsPage() {
 		isFetchingNextPage,
 		refetch,
 		fetchNextPage,
-	} = useSearchResults(query)
+	} = useSearchResults(source === 'bilibili' ? query : '')
 
 	const { addSearchHistory } = useSearchHistory()
 
@@ -114,7 +126,8 @@ export default function SearchResultsPage() {
 			const submitId = ++latestSubmitIdRef.current
 
 			if (trimmed === query) {
-				void refetch()
+				if (source === 'bilibili') void refetch()
+				else refresh((n) => n + 1)
 
 				return
 			}
@@ -133,7 +146,7 @@ export default function SearchResultsPage() {
 				toastAndLogError('搜索失败，请重试', error, 'UI.Search')
 			}
 		},
-		[addSearchHistory, query, refetch, router],
+		[addSearchHistory, query, refetch, router, source],
 	)
 
 	const { trackMenuItems, playTrack } = useSearchInteractions()
@@ -162,10 +175,6 @@ export default function SearchResultsPage() {
 
 	if (!isListReady) {
 		return <PlaylistTrackListSkeleton animate={isListReady} />
-	}
-
-	if (isErrorSearchData) {
-		return <PlaylistError text='加载失败' />
 	}
 
 	return (
@@ -216,64 +225,80 @@ export default function SearchResultsPage() {
 					disabled={selectMode}
 					onSubmit={handleSearchSubmit}
 				/>
-				<TrackList
-					listRef={listRef}
-					style={styles.trackList}
-					tracks={uniqueSearchData ?? []}
-					playTrack={playTrack}
-					trackMenuItems={trackMenuItems}
-					selection={selection}
-					onEndReached={hasNextPage ? () => fetchNextPage() : undefined}
-					hasNextPage={hasNextPage}
-					isFetchingNextPage={isFetchingNextPage}
-					ListHeaderComponent={<SearchUserHeader query={query} />}
-					refreshControl={
-						<RefreshControl
-							refreshing={refreshing}
-							onRefresh={async () => {
-								setRefreshing(true)
-								await refetch()
-								setRefreshing(false)
-							}}
-							colors={[colors.primary]}
-							progressViewOffset={50}
-						/>
-					}
-					ListEmptyComponent={
-						isPendingSearchData ? (
-							<View>
-								<View style={styles.videoLoadingRow}>
-									<Text
-										variant='titleMedium'
-										style={[
-											styles.videoSectionTitle,
-											{ color: colors.onSurface },
-										]}
-									>
-										相关视频
-									</Text>
-									<ActivityIndicator
-										size='small'
-										style={{ marginLeft: 8 }}
+				{!selectMode && (
+					<SourceBar
+						source={source}
+						onChange={setSource}
+					/>
+				)}
+				{source !== 'bilibili' ? (
+					<MusicSearch
+						key={source + query + revision}
+						source={source}
+						query={query}
+					/>
+				) : isErrorSearchData ? (
+					<PlaylistError text='加载失败' />
+				) : (
+					<TrackList
+						listRef={listRef}
+						style={styles.trackList}
+						tracks={uniqueSearchData ?? []}
+						playTrack={playTrack}
+						trackMenuItems={trackMenuItems}
+						selection={selection}
+						onEndReached={hasNextPage ? () => fetchNextPage() : undefined}
+						hasNextPage={hasNextPage}
+						isFetchingNextPage={isFetchingNextPage}
+						ListHeaderComponent={<SearchUserHeader query={query} />}
+						refreshControl={
+							<RefreshControl
+								refreshing={refreshing}
+								onRefresh={async () => {
+									setRefreshing(true)
+									await refetch()
+									setRefreshing(false)
+								}}
+								colors={[colors.primary]}
+								progressViewOffset={50}
+							/>
+						}
+						ListEmptyComponent={
+							isPendingSearchData ? (
+								<View>
+									<View style={styles.videoLoadingRow}>
+										<Text
+											variant='titleMedium'
+											style={[
+												styles.videoSectionTitle,
+												{ color: colors.onSurface },
+											]}
+										>
+											相关视频
+										</Text>
+										<ActivityIndicator
+											size='small'
+											style={{ marginLeft: 8 }}
+										/>
+									</View>
+									<TrackListItemSkeletonGroup
+										count={10}
+										animate
 									/>
 								</View>
-								<TrackListItemSkeletonGroup
-									count={10}
-									animate
-								/>
-							</View>
-						) : (
-							<Text
-								style={[
-									styles.emptyListText,
-									{ color: colors.onSurfaceVariant },
-								]}
-							>
-								没有找到与&thinsp;&ldquo;{query}&rdquo;&thinsp;相关的内容
-							</Text>
-						)
-					}
-				/>
+							) : (
+								<Text
+									style={[
+										styles.emptyListText,
+										{ color: colors.onSurfaceVariant },
+									]}
+								>
+									没有找到与&thinsp;&ldquo;{query}&rdquo;&thinsp;相关的内容
+								</Text>
+							)
+						}
+					/>
+				)}
 			</View>
 		</View>
 	)

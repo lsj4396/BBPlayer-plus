@@ -6,7 +6,7 @@ import { Appbar, Text, TouchableRipple, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import Button from '@/components/common/Button'
-import { useSearchInteractions } from '@/features/playlist/remote/search-result/hooks/useSearchInteractions'
+import QuickActions, { playFromList } from '@/components/common/QuickActions'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useResponsiveLayout } from '@/hooks/ui/useResponsiveLayout'
 import { useTracedQuery } from '@/hooks/utils/useTracedQuery'
@@ -80,7 +80,7 @@ export default function MusicChart() {
 	const { isCompact } = useResponsiveLayout()
 	const [source, setSource] = useState<ChartSource>('bilibili')
 	const [days, setDays] = useState<7 | 30>(7)
-	const { playTrack } = useSearchInteractions()
+
 	const open = useModalStore((s) => s.open)
 
 	const { data, isFetching, refetch, error } = useTracedQuery({
@@ -228,7 +228,9 @@ export default function MusicChart() {
 								<View style={{ flexDirection: 'row', alignItems: 'center' }}>
 									<TouchableRipple
 										style={{ flex: 1 }}
-										onPress={() => void playTrack(track)}
+										onPress={() =>
+											void playFromList(ranked.map(toTrack), track)
+										}
 										accessibilityLabel={
 											'播放 ' +
 											item.title +
@@ -321,6 +323,7 @@ export default function MusicChart() {
 											</Text>
 										</View>
 									</TouchableRipple>
+									<QuickActions track={track} />
 									<Appbar.Action
 										icon='playlist-plus'
 										accessibilityLabel='加入歌单'

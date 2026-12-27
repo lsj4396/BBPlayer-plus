@@ -116,12 +116,12 @@ export const useUpdateTrackLocalPlaylists = () => {
 
 			return res.value
 		},
-		onSuccess: async (trackId, { toAddPlaylistIds, toRemovePlaylistIds }) => {
+		onSuccess: async (_trackId, { toAddPlaylistIds, toRemovePlaylistIds }) => {
 			toast.success('操作成功')
 			const promises: Promise<unknown>[] = []
 			promises.push(
 				queryClient.invalidateQueries({
-					queryKey: playlistKeys.playlistsContainingTrack(trackId),
+					queryKey: [...playlistKeys.all, 'playlistsContainingTrack'],
 				}),
 			)
 			promises.push(

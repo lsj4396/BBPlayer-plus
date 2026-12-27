@@ -5,9 +5,14 @@ import { Appbar, Text, TouchableRipple, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import Button from '@/components/common/Button'
-import { useSearchInteractions } from '@/features/playlist/remote/search-result/hooks/useSearchInteractions'
+import QuickActions, {
+	playFromList,
+	runQuick,
+	type QuickAction,
+} from '@/components/common/QuickActions'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useTracedQuery } from '@/hooks/utils/useTracedQuery'
+import { searchNames, type SearchSong } from '@/lib/services/musicSearch'
 import {
 	chartCandidates,
 	loadPlatformChart,
@@ -70,10 +75,14 @@ function matchedTrack(song: ChartSong, v: BilibiliSearchVideo): BilibiliTrack {
 	}
 }
 
+type Intent = 'add' | 'play' | 'choose' | QuickAction
+
+type ResultRow = ChartSong & Partial<Pick<SearchSong, 'source' | 'video'>>
+
 interface Picker {
-	song: ChartSong
+	song: ResultRow
 	videos: BilibiliSearchVideo[]
-	add: boolean
+	action: Intent
 }
 
 export default function PlatformChartList({
@@ -82,14 +91,6 @@ export default function PlatformChartList({
 	source: PlatformSource
 }) {
 	const { colors } = useTheme()
-	const insets = useSafeAreaInsets()
-	const { playTrack } = useSearchInteractions()
-	const open = useModalStore((s) => s.open)
-	const [picker, setPicker] = useState<Picker>()
-	const [pending, setPending] = useState<number>()
-	const request = useRef<AbortController | null>(null)
-	const versions = useRef(new Map<string, BilibiliSearchVideo>())
-	useEffect(() => () => request.current?.abort(), [])
 
 	const { data, isFetching, refetch, error } = useTracedQuery({
 		queryKey: ['platform-chart', source],
@@ -111,49 +112,6 @@ export default function PlatformChartList({
 			return result
 		},
 	})
-
-	const finish = (
-		song: ChartSong,
-		video: BilibiliSearchVideo,
-		add: boolean,
-	) => {
-		setPicker(undefined)
-		versions.current.set(JSON.stringify(song), video)
-		const track = matchedTrack(song, video)
-
-		if (add) open('UpdateTrackLocalPlaylists', { track })
-		else void playTrack(track)
-	}
-
-	const match = async (song: ChartSong, action: 'play' | 'add' | 'choose') => {
-		request.current?.abort()
-		const controller = new AbortController()
-		request.current = controller
-		const cached = versions.current.get(JSON.stringify(song))
-		setPending(song.rank)
-
-		try {
-			if (cached && action !== 'choose')
-				return finish(song, cached, action === 'add')
-			const choices = await chartCandidates(song, controller.signal)
-
-			if (controller.signal.aborted) return
-
-			if (action !== 'choose' && choices[0].score > 0)
-				finish(song, choices[0].video, action === 'add')
-			else
-				setPicker({
-					song,
-					add: action === 'add',
-					videos: choices.map((v) => v.video),
-				})
-		} catch {
-			if (!controller.signal.aborted)
-				toast.error('B 站匹配失败，请稍后重试或登录后再试')
-		} finally {
-			if (!controller.signal.aborted) setPending(undefined)
-		}
-	}
 
 	return (
 		<>
@@ -177,20 +135,112 @@ export default function PlatformChartList({
 					onPress={() => void refetch()}
 				/>
 			</View>
+			<MusicResults
+				items={data?.items ?? []}
+				isFetching={isFetching}
+				refresh={() => void refetch()}
+				empty={error ? '平台榜单暂不可用，请下拉重试' : '正在读取榜单…'}
+			/>
+		</>
+	)
+}
+
+export function MusicResults({
+	items,
+	isFetching,
+	refresh,
+	empty = '没有找到匹配的歌曲',
+}: {
+	items: ResultRow[]
+	isFetching: boolean
+	refresh: () => void
+	empty?: string
+}) {
+	const { colors } = useTheme()
+	const insets = useSafeAreaInsets()
+
+	const open = useModalStore((s) => s.open)
+	const [picker, setPicker] = useState<Picker>()
+	const [pending, setPending] = useState<number>()
+	const request = useRef<AbortController | null>(null)
+	const versions = useRef(new Map<string, BilibiliSearchVideo>())
+	useEffect(() => () => request.current?.abort(), [])
+
+	const [, setRevision] = useState(0)
+
+	const version = (song: ResultRow) =>
+		song.video ?? versions.current.get(JSON.stringify(song))
+
+	const resolved = (song: ResultRow) => {
+		const v = version(song)
+
+		return v ? matchedTrack(song, v) : undefined
+	}
+
+	const finish = (
+		song: ResultRow,
+		video: BilibiliSearchVideo,
+		action: Intent,
+	) => {
+		setPicker(undefined)
+		versions.current.set(JSON.stringify(song), video)
+		setRevision((n) => n + 1)
+		const track = matchedTrack(song, video)
+
+		if (!song.video)
+			storage.set(`songArtist:${track.uniqueKey}`, song.artists.join(' / '))
+
+		if (action === 'add') open('UpdateTrackLocalPlaylists', { track })
+		else if (action === 'play' || action === 'choose') {
+			const playable = items
+				.map(resolved)
+				.filter((t): t is BilibiliTrack => !!t)
+
+			void playFromList(playable, track)
+		} else void runQuick(track, action).catch(() => toast.error('操作未完成'))
+	}
+
+	const match = async (song: ResultRow, action: Intent) => {
+		request.current?.abort()
+		const controller = new AbortController()
+		request.current = controller
+		const cached = version(song)
+		setPending(song.rank)
+
+		try {
+			if (cached && action !== 'choose') return finish(song, cached, action)
+			const choices = await chartCandidates(song, controller.signal)
+
+			if (controller.signal.aborted) return
+
+			if (action !== 'choose' && choices[0].score > 0)
+				finish(song, choices[0].video, action)
+			else
+				setPicker({
+					song,
+					action,
+					videos: choices.map((v) => v.video),
+				})
+		} catch {
+			if (!controller.signal.aborted)
+				toast.error('B 站匹配失败，请稍后重试或登录后再试')
+		} finally {
+			if (!controller.signal.aborted) setPending(undefined)
+		}
+	}
+
+	return (
+		<>
 			<FlatList
-				data={data?.items ?? []}
+				data={items}
 				keyExtractor={(song) => String(song.rank)}
 				refreshing={isFetching}
-				onRefresh={() => void refetch()}
+				onRefresh={refresh}
 				contentContainerStyle={{
 					paddingHorizontal: 10,
 					paddingBottom: insets.bottom + 105,
 				}}
-				ListEmptyComponent={
-					<Text>
-						{error ? '平台榜单暂不可用，请下拉重试' : '正在读取榜单…'}
-					</Text>
-				}
+				ListEmptyComponent={<Text>{empty}</Text>}
 				renderItem={({ item }) => (
 					<View style={{ flexDirection: 'row', alignItems: 'center' }}>
 						<TouchableRipple
@@ -242,15 +292,20 @@ export default function PlatformChartList({
 									>
 										{pending === item.rank
 											? '正在匹配 B 站…'
-											: item.artists.join(' / ')}
+											: [
+													item.source && searchNames[item.source],
+													item.artists.join(' / '),
+													item.album,
+												]
+													.filter(Boolean)
+													.join(' · ')}
 									</Text>
 								</View>
 							</View>
 						</TouchableRipple>
-						<Appbar.Action
-							icon='swap-horizontal'
-							accessibilityLabel='选择 B 站版本'
-							onPress={() => void match(item, 'choose')}
+						<QuickActions
+							track={resolved(item)}
+							resolve={(action) => void match(item, action)}
 						/>
 						<Appbar.Action
 							icon='playlist-plus'
@@ -294,7 +349,7 @@ export default function PlatformChartList({
 							renderItem={({ item }) => (
 								<TouchableRipple
 									onPress={() =>
-										picker && finish(picker.song, item, picker.add)
+										picker && finish(picker.song, item, picker.action)
 									}
 								>
 									<View style={{ paddingVertical: 9 }}>

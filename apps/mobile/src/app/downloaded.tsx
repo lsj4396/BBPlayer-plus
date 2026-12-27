@@ -4,6 +4,7 @@ import { LegendList } from '@legendapp/list/react-native'
 import type { TrueSheet as TrueSheetType } from '@lodev09/react-native-true-sheet'
 import { useRouter } from 'expo-router'
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { Pressable } from 'react-native'
 import {
 	StyleSheet,
 	ToastAndroid,
@@ -12,7 +13,6 @@ import {
 	Alert,
 	PermissionsAndroid,
 } from 'react-native'
-import { Touchable } from 'react-native-gesture-handler'
 import { Appbar, Divider, Surface, Text, useTheme } from 'react-native-paper'
 import { Searchbar as SearchBar } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,6 +21,7 @@ import ActivityIndicator from '@/components/common/ActivityIndicator'
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
 import { MenuView } from '@/components/common/FunctionalMenu'
 import IconButton from '@/components/common/IconButton'
+import QuickActions from '@/components/common/QuickActions'
 import UniversalCheckbox from '@/components/common/UniversalCheckbox'
 import { alert } from '@/components/modals/AlertModal'
 import ExportDownloadsProgressModal from '@/components/modals/settings/ExportDownloadsProgressModal'
@@ -31,8 +32,10 @@ import {
 	orpheusQueryKeys,
 } from '@/hooks/queries/orpheus'
 import { useMenuActions } from '@/hooks/ui/useMenuActions'
+import { useTracedQuery } from '@/hooks/utils/useTracedQuery'
 import { queryClient } from '@/lib/config/queryClient'
-import { enqueueTracks } from '@/lib/player/playbackSession'
+import { enqueueTracks, startPlayback } from '@/lib/player/playbackSession'
+import { trackService } from '@/lib/services/trackService'
 import {
 	LIST_ITEM_COVER_SIZE,
 	LIST_ITEM_BORDER_RADIUS,
@@ -121,6 +124,14 @@ function DownloadedItem({
 	const theme = useTheme()
 	const track = item.track
 
+	const { data: local } = useTracedQuery({
+		queryKey: ['downloaded-track', item.id],
+		span: { name: 'downloaded.track' },
+		queryFn: async () =>
+			(await trackService.getTrackByUniqueKey(item.id)).unwrapOr(null),
+		networkMode: 'always',
+	})
+
 	const menuActions = useMenuActions([
 		{
 			title: '导出',
@@ -141,9 +152,9 @@ function DownloadedItem({
 	])
 
 	return (
-		<Touchable
+		<Pressable
 			testID='downloaded-item'
-			androidRipple={{}}
+			android_ripple={{}}
 			style={[
 				styles.rectButton,
 				{
@@ -229,6 +240,12 @@ function DownloadedItem({
 						</View>
 					</View>
 
+					{!selectMode && local && (
+						<QuickActions
+							track={local}
+							completed
+						/>
+					)}
 					{!selectMode && (
 						<MenuView {...menuActions}>
 							<IconButton
@@ -240,7 +257,7 @@ function DownloadedItem({
 					)}
 				</View>
 			</Surface>
-		</Touchable>
+		</Pressable>
 	)
 }
 
@@ -291,20 +308,23 @@ export default function DownloadedPage() {
 
 	const removeDownloadsMutation = useRemoveDownloadsMutation()
 
-	const handlePlayItem = useCallback((item: DownloadTask) => {
-		if (!item.track) {
-			toast.error('当前下载项缺少歌曲信息，无法播放')
+	const handlePlayItem = useCallback(
+		(item: DownloadTask) => {
+			if (!item.track) {
+				toast.error('当前下载项缺少歌曲信息，无法播放')
 
-			return
-		}
+				return
+			}
 
-		void enqueueTracks({
-			tracks: [item.track],
-			startFromKey: item.track.id,
-		}).catch((error: unknown) =>
-			toastAndLogError('播放失败', error, 'Downloaded.Page'),
-		)
-	}, [])
+			void startPlayback({
+				tracks: filteredTasks.flatMap((t) => (t.track ? [t.track] : [])),
+				startFromKey: item.track.id,
+			}).catch((error: unknown) =>
+				toastAndLogError('播放失败', error, 'Downloaded.Page'),
+			)
+		},
+		[filteredTasks],
+	)
 
 	const resolveExportDestination = useCallback(async () => {
 		const hasDirectoryPicker = await Orpheus.isDirectoryPickerAvailable()

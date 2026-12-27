@@ -1,14 +1,10 @@
 import { DownloadState, Orpheus } from '@bbplayer/orpheus'
 import { useCallback } from 'react'
-import type { MMKV } from 'react-native-mmkv'
-import { useMMKVBoolean } from 'react-native-mmkv'
 
-import { alert } from '@/components/modals/AlertModal'
 import { type PlaylistSort, sortTracks } from '@/features/playlist/local/sort'
 import { playlistService } from '@/lib/services/playlistService'
 import type { Track } from '@/types/core/media'
 import { toastAndLogError } from '@/utils/error-handling'
-import { storage } from '@/utils/mmkv'
 import { addToQueue } from '@/utils/player'
 import { getInternalPlayUri } from '@/utils/player'
 import toast from '@/utils/toast'
@@ -21,9 +17,6 @@ export function useLocalPlaylistPlayer(
 	playableOfflineKeys?: Set<string>,
 	sort?: PlaylistSort,
 ) {
-	const [ignoreAlertReplacePlaylist, setIgnoreAlertReplacePlaylist] =
-		useMMKVBoolean('ignore_alert_replace_playlist', storage as MMKV)
-
 	const playAll = useCallback(
 		async (startFromId?: string) => {
 			const tracksResult = await playlistService.getPlaylistTracks(playlistId)
@@ -121,32 +114,11 @@ export function useLocalPlaylistPlayer(
 				return
 			}
 
-			if (!ignoreAlertReplacePlaylist) {
-				alert(
-					'替换播放列表',
-					'点击列表中的单曲会直接替换当前播放列表，是否继续？（下次不再提醒）',
-					[
-						{ text: '取消' },
-						{
-							text: '确定',
-							onPress: () => {
-								setIgnoreAlertReplacePlaylist(true)
-								void playAll(track.uniqueKey)
-							},
-						},
-					],
-					{ cancelable: true },
-				)
-
-				return
-			}
-
 			void playAll(track.uniqueKey)
 		},
 		[
-			ignoreAlertReplacePlaylist,
 			playAll,
-			setIgnoreAlertReplacePlaylist,
+
 			isOffline,
 			playableOfflineKeys,
 		],

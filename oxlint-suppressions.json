@@ -340,11 +340,6 @@
       "count": 1
     }
   },
-  "apps/mobile/src/features/playlist/local/hooks/useLocalPlaylistPlayer.ts": {
-    "anti-slop/require-safety-comment-for-type-assertion": {
-      "count": 1
-    }
-  },
   "apps/mobile/src/hooks/app/useFastMigrations.ts": {
     "anti-slop/require-safety-comment-for-type-assertion": {
       "count": 1

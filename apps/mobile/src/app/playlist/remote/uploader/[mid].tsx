@@ -1,7 +1,7 @@
 import { useImage } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshControl, StyleSheet, View } from 'react-native'
+import { Linking, RefreshControl, StyleSheet, View } from 'react-native'
 import { Appbar, Text, useTheme } from 'react-native-paper'
 import { Searchbar as SearchBar } from 'react-native-paper'
 import Animated, {
@@ -12,7 +12,6 @@ import Animated, {
 
 import Button from '@/components/common/Button'
 import PlaylistDetailLayout from '@/components/layout/PlaylistDetailLayout'
-import { PlaylistError } from '@/features/playlist/remote/components/PlaylistError'
 import { PlaylistHeader } from '@/features/playlist/remote/components/PlaylistHeader'
 import { TrackList } from '@/features/playlist/remote/components/RemoteTrackList'
 import { usePlaylistMenu } from '@/features/playlist/remote/hooks/usePlaylistMenu'
@@ -41,6 +40,7 @@ import type {
 import type { BilibiliTrack, Track } from '@/types/core/media'
 import { resolveBilibiliImageUrl } from '@/utils/imageUrl'
 import { formatMMSSToSeconds } from '@/utils/time'
+import toast from '@/utils/toast'
 
 const SEARCHBAR_HEIGHT = 72
 
@@ -205,6 +205,19 @@ export default function UploaderPage() {
 		return null
 	}
 
+	const spaceButton = (
+		<Button
+			mode='text'
+			onPress={() =>
+				void Linking.openURL(
+					'https://space.bilibili.com/' + Number(mid) + '/upload/video',
+				).catch(() => toast.error('无法打开 B 站空间'))
+			}
+		>
+			打开 B 站空间
+		</Button>
+	)
+
 	if (!enable) {
 		return (
 			<View
@@ -228,6 +241,7 @@ export default function UploaderPage() {
 				>
 					登录
 				</Button>
+				{spaceButton}
 			</View>
 		)
 	}
@@ -241,7 +255,15 @@ export default function UploaderPage() {
 	}
 
 	if (isUploadedVideosError || isUserInfoError) {
-		return <PlaylistError text='加载失败' />
+		return (
+			<View
+				style={[styles.loginContainer, { backgroundColor: colors.background }]}
+			>
+				<Text>暂时无法读取投稿，请稍后重试</Text>
+				{spaceButton}
+				<Button onPress={() => router.back()}>返回</Button>
+			</View>
+		)
 	}
 
 	return (

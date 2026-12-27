@@ -36,19 +36,6 @@ const formatDurationToWords = (seconds: number) => {
 	return parts.join('\u2009')
 }
 
-const renderItem = ({
-	item,
-	index,
-}: {
-	item: HistoryItemData
-	index: number
-}) => (
-	<HistoryListItem
-		item={item}
-		index={index}
-	/>
-)
-
 export default function DateHistoryPage() {
 	const { colors } = useTheme()
 	const router = useRouter()
@@ -125,7 +112,13 @@ export default function DateHistoryPage() {
 		return (
 			<LegendList
 				data={aggregatedTracks}
-				renderItem={renderItem}
+				renderItem={({ item, index }) => (
+					<HistoryListItem
+						item={item}
+						index={index}
+						tracks={aggregatedTracks}
+					/>
+				)}
 				keyExtractor={keyExtractor}
 				recycleItems
 				contentContainerStyle={{

@@ -10,6 +10,7 @@ import { Divider, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
+import { playFromList } from '@/components/common/QuickActions'
 import useCurrentTrackId from '@/hooks/player/useCurrentTrackId'
 import type { BilibiliTrack } from '@/types/core/media'
 import type {
@@ -79,19 +80,13 @@ const renderItemDefault = ({
 }: ListRenderItemInfoWithExtraData<BilibiliTrack, ExtraData>) => {
 	if (!extraData) throw new Error('Extradata 不存在')
 
-	const {
-		playTrack,
-		trackMenuItems,
-		selection,
-		showItemCover,
-		currentTrackIdRef,
-	} = extraData
+	const { playTrack, trackMenuItems, selection, showItemCover } = extraData
 
 	return (
 		<TrackListItem
+			actionTrack={item}
 			index={index}
 			onTrackPress={() => {
-				if (item.uniqueKey === currentTrackIdRef.current) return
 				playTrack(item)
 			}}
 			menuItems={trackMenuItems(item)}
@@ -149,12 +144,15 @@ export function TrackList({
 	const extraData = useMemo(
 		() => ({
 			selection,
-			playTrack,
+			playTrack: (item: BilibiliTrack) => {
+				if (!item.bilibiliMetadata.videoIsValid) return playTrack(item)
+				void playFromList(tracks, item)
+			},
 			showItemCover,
 			currentTrackIdRef,
 			trackMenuItems,
 		}),
-		[selection, playTrack, showItemCover, trackMenuItems],
+		[selection, tracks, playTrack, showItemCover, trackMenuItems],
 	)
 
 	const renderItem = renderCustomItem ?? renderItemDefault

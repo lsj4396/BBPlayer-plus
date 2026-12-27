@@ -13,6 +13,7 @@ import { NativeTabRailWidthContext } from '@/hooks/ui/useResponsiveLayout'
 
 const searchIcon = MaterialIcon.getImageSourceSync('magnify', 24)
 const libraryIcon = MaterialIcon.getImageSourceSync('bookshelf', 24)
+const settingsIcon = MaterialIcon.getImageSourceSync('cog-outline', 24)
 const profileIcon = MaterialIcon.getImageSourceSync('account', 24)
 
 type SkinIcon = { default: string | null; selected: string | null }
@@ -181,6 +182,23 @@ export default function TabLayout() {
 					<NativeTabs.Trigger.Icon
 						src={iconSource(icons?.settings, profileIcon)}
 						renderingMode={icons?.settings.default ? 'original' : 'template'}
+					/>
+				</NativeTabs.Trigger>
+				<NativeTabs.Trigger
+					name='preferences'
+					testID='tab-settings'
+					disableAutomaticContentInsets
+					contentStyle={contentStyle}
+					unstable_nativeProps={nativeIconProps(
+						undefined,
+						settingsIcon,
+						colors,
+					)}
+				>
+					<NativeTabs.Trigger.Label>设置</NativeTabs.Trigger.Label>
+					<NativeTabs.Trigger.Icon
+						src={settingsIcon}
+						renderingMode='template'
 					/>
 				</NativeTabs.Trigger>
 			</NativeTabs>

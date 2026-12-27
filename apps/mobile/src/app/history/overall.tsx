@@ -68,19 +68,6 @@ function PlaybackDurationFlow({ seconds }: { seconds: number }) {
 	)
 }
 
-const renderItem = ({
-	item,
-	index,
-}: {
-	item: HistoryItemData
-	index: number
-}) => (
-	<HistoryListItem
-		item={item}
-		index={index}
-	/>
-)
-
 export default function OverallHistoryPage() {
 	const isListReady = useScreenTransitionReady()
 	const { colors } = useTheme()
@@ -151,7 +138,13 @@ export default function OverallHistoryPage() {
 		return (
 			<LegendList
 				data={allTracks}
-				renderItem={renderItem}
+				renderItem={({ item, index }) => (
+					<HistoryListItem
+						item={item}
+						index={index}
+						tracks={allTracks}
+					/>
+				)}
 				keyExtractor={keyExtractor}
 				recycleItems
 				contentContainerStyle={{

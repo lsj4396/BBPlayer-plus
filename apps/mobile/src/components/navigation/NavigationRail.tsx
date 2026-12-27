@@ -69,9 +69,11 @@ export default function NavigationRail({
 			? 'search'
 			: pathname.startsWith('/library')
 				? 'library'
-				: pathname === '/my'
-					? 'my'
-					: null
+				: pathname.startsWith('/settings') || pathname === '/preferences'
+					? 'settings'
+					: pathname === '/my'
+						? 'my'
+						: null
 
 	// 进入二级页面后仍高亮最后所在的 Tab。
 	const [lastTab, setLastTab] = useState('search')
@@ -126,6 +128,14 @@ export default function NavigationRail({
 					skin: icons?.settings,
 					id: 'my',
 					selected: activeTab === 'my',
+				},
+				{
+					label: '设置',
+					path: '/settings' as const,
+					icon: 'cog-outline',
+					id: 'settings',
+					skin: undefined,
+					selected: activeTab === 'settings',
 				},
 			].map((tab) => (
 				<Pressable

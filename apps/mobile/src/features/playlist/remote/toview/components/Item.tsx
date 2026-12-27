@@ -1,11 +1,12 @@
 import { Icon as ExpoIcon } from '@expo/ui'
 import { memo } from 'react'
+import { Pressable } from 'react-native'
 import { StyleSheet, useColorScheme, View } from 'react-native'
-import { Touchable } from 'react-native-gesture-handler'
 import { Icon, Surface, useTheme } from 'react-native-paper'
 
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
 import { MenuView } from '@/components/common/FunctionalMenu'
+import QuickActions from '@/components/common/QuickActions'
 import UniversalCheckbox from '@/components/common/UniversalCheckbox'
 import { VariantPlainText } from '@/components/common/VariantPlainText'
 import type { ExtraData } from '@/features/playlist/remote/components/RemoteTrackList'
@@ -45,6 +46,7 @@ export interface TrackNecessaryData {
 }
 
 interface TrackListItemProps {
+	actionTrack?: import('@/types/core/media').Track
 	index: number
 	onTrackPress: () => void
 	menuItems: TrackMenuItem[]
@@ -62,6 +64,7 @@ interface TrackListItemProps {
  */
 export const ToViewTrackListItem = memo(function ToViewTrackListItem({
 	index,
+	actionTrack,
 	onTrackPress,
 	menuItems,
 	showCoverImage = true,
@@ -86,9 +89,9 @@ export const ToViewTrackListItem = memo(function ToViewTrackListItem({
 	const highlighted = (isCurrentTrack && !selectMode) || isSelected
 
 	return (
-		<Touchable
+		<Pressable
 			testID='toview-item'
-			androidRipple={{}}
+			android_ripple={{}}
 			style={[
 				styles.rectButton,
 				{
@@ -108,7 +111,6 @@ export const ToViewTrackListItem = memo(function ToViewTrackListItem({
 					return
 				}
 
-				if (isCurrentTrack) return
 				onTrackPress()
 			}}
 			onLongPress={() => {
@@ -187,11 +189,13 @@ export const ToViewTrackListItem = memo(function ToViewTrackListItem({
 						durationInSeconds={data.duration}
 					/>
 
-					{/* Context Menu */}
+					{!disabled && !selectMode && actionTrack && (
+						<QuickActions track={actionTrack} />
+					)}
 					{!disabled && !selectMode && (
 						<MenuView {...menuActions}>
-							<Touchable
-								androidRipple={{}}
+							<Pressable
+								android_ripple={{}}
 								style={styles.menuButton}
 							>
 								<Icon
@@ -199,12 +203,12 @@ export const ToViewTrackListItem = memo(function ToViewTrackListItem({
 									size={20}
 									color={colors.primary}
 								/>
-							</Touchable>
+							</Pressable>
 						</MenuView>
 					)}
 				</View>
 			</Surface>
-		</Touchable>
+		</Pressable>
 	)
 })
 
@@ -265,6 +269,7 @@ const renderToViewItem = ({
 
 	return (
 		<ToViewTrackListItem
+			actionTrack={item}
 			index={index}
 			onTrackPress={() => playTrack(item)}
 			menuItems={trackMenuItems(item)}

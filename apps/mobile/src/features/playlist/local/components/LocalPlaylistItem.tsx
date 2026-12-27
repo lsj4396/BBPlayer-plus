@@ -1,16 +1,14 @@
 import { DownloadState } from '@bbplayer/orpheus'
 import { Icon as ExpoIcon } from '@expo/ui'
 import { memo, useCallback } from 'react'
+import { Pressable } from 'react-native'
 import { Easing, StyleSheet, useColorScheme, View } from 'react-native'
-import {
-	usePanGesture,
-	GestureDetector,
-	Touchable,
-} from 'react-native-gesture-handler'
+import { usePanGesture, GestureDetector } from 'react-native-gesture-handler'
 import { Icon, Surface, useTheme } from 'react-native-paper'
 import TextTicker from 'react-native-text-ticker'
 
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
+import QuickActions from '@/components/common/QuickActions'
 import UniversalCheckbox from '@/components/common/UniversalCheckbox'
 import { VariantPlainText } from '@/components/common/VariantPlainText'
 import useIsCurrentTrack from '@/hooks/player/useIsCurrentTrack'
@@ -136,8 +134,8 @@ export const TrackListItem = memo(function TrackListItem({
 	])
 
 	return (
-		<Touchable
-			androidRipple={{}}
+		<Pressable
+			android_ripple={{}}
 			style={[
 				styles.rectButton,
 				{
@@ -158,7 +156,6 @@ export const TrackListItem = memo(function TrackListItem({
 					return
 				}
 
-				if (isCurrentTrack) return
 				onTrackPress()
 			}}
 			onLongPress={() => {
@@ -210,7 +207,7 @@ export const TrackListItem = memo(function TrackListItem({
 					<View style={styles.titleContainer}>
 						<VariantPlainText
 							variant='bodySmall'
-							numberOfLines={selectMode ? 1 : 0}
+							numberOfLines={selectMode ? 1 : 2}
 						>
 							{data.title}
 						</VariantPlainText>
@@ -257,7 +254,7 @@ export const TrackListItem = memo(function TrackListItem({
 							)}
 					</View>
 
-					{/* Context Menu / Drag Handle */}
+					{!selectMode && !disabled && <QuickActions track={data} />}
 					{!disabled && (
 						<View>
 							{selectMode ? (
@@ -274,9 +271,9 @@ export const TrackListItem = memo(function TrackListItem({
 									</GestureDetector>
 								) : null
 							) : (
-								<Touchable
+								<Pressable
 									testID='track-item-menu'
-									androidRipple={{}}
+									android_ripple={{}}
 									style={styles.menuButton}
 									disabled={!onMenuPress}
 									onPress={() => onMenuPress?.()}
@@ -286,13 +283,13 @@ export const TrackListItem = memo(function TrackListItem({
 										size={20}
 										color={theme.colors.primary}
 									/>
-								</Touchable>
+								</Pressable>
 							)}
 						</View>
 					)}
 				</View>
 			</Surface>
-		</Touchable>
+		</Pressable>
 	)
 })
 

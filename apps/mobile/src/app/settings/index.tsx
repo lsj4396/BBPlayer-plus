@@ -23,14 +23,18 @@ export default function SettingsPage() {
 		<View style={[styles.container, { backgroundColor: colors.background }]}>
 			<View style={styles.container}>
 				<Appbar.Header>
-					<Appbar.BackAction onPress={() => router.back()} />
+					<Appbar.BackAction
+						onPress={() =>
+							router.canGoBack() ? router.back() : router.navigate('/')
+						}
+					/>
 					<Appbar.Content title='设置' />
 				</Appbar.Header>
 				<ScrollView
 					style={styles.scrollView}
 					contentContainerStyle={[
 						styles.scrollContent,
-						{ paddingBottom: insets.bottom },
+						{ paddingBottom: insets.bottom + 100 },
 					]}
 					showsVerticalScrollIndicator
 					persistentScrollbar // 我看哪个 b 还说看不见这是可滚动的？！

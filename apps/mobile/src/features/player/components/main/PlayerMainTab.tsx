@@ -120,14 +120,27 @@ const PlayerMainTab = memo(function PlayerMainTab({
 				onLayout={({ nativeEvent }) => setSize(nativeEvent.layout)}
 			>
 				<TrackInfo
-					onArtistPress={() =>
-						currentTrack.artist?.remoteId
-							? router.navigate({
-									pathname: '/playlist/remote/uploader/[mid]',
-									params: { mid: currentTrack.artist?.remoteId },
-								})
-							: void 0
-					}
+					onArtistPress={() => {
+						const artist = storage.getString(
+							`songArtist:${currentTrack.uniqueKey}`,
+						)
+
+						const name = artist || currentTrack.artist?.name
+
+						if (name)
+							router.push({
+								pathname: '/playlist/remote/search-result/global/[query]',
+								params: {
+									query: name,
+									source:
+										!artist &&
+										currentTrack.source === 'bilibili' &&
+										currentTrack.artist?.remoteId
+											? 'up'
+											: 'all',
+								},
+							})
+					}}
 					onPressCover={
 						embedded
 							? undefined
