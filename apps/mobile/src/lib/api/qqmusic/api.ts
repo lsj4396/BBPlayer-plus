@@ -2,6 +2,7 @@ import { decode } from 'he'
 import { errAsync, okAsync, ResultAsync } from 'neverthrow'
 import { fetch } from 'react-native-nitro-fetch'
 
+import { sameSongTitle } from '@/lib/utils/songTitle'
 import type {
 	QQMusicLyricResponse,
 	QQMusicPlaylistResponse,
@@ -26,9 +27,10 @@ export class QQMusicApi {
 		keyword: string,
 		limit = 10,
 		signal?: AbortSignal,
+		page = 1,
 	): ResultAsync<LyricSearchResult, Error> {
 		const searchType = 0 // 0 for song
-		const pageNum = 1
+		const pageNum = page
 
 		const body = {
 			comm: {
@@ -73,11 +75,11 @@ export class QQMusicApi {
 			// 第三方接口在限流、风控或接口改版时可能返回缺字段的响应，不能直接逐层解引用
 			const list = res.req?.data?.body?.song?.list
 
-			if (!list) {
+			if (res.code !== 0 || res.req?.code !== 0 || !Array.isArray(list)) {
 				// 缺结构可能是限流/风控、接口改版或服务端错误，返回错误让上层显示失败并允许重试，
 				// 不要当成「0 笔结果」掩盖掉。在 map 里 throw 会让 promise 直接 reject，
 				// 绕过 Result 的错误通道，所以这里用 andThen + errAsync。
-				return errAsync(new Error('QQ Music 搜索响应缺少 song.list'))
+				return errAsync(new Error('QQ 音乐搜索暂不可用'))
 			}
 
 			return okAsync(
@@ -87,6 +89,12 @@ export class QQMusicApi {
 					title: song.name,
 					artist: song.singer?.[0]?.name ?? '未知歌手',
 					remoteId: song.mid,
+					album: song.album?.name,
+					coverUrl: song.album?.mid
+						? 'https://y.gtimg.cn/music/photo_new/T002R300x300M000' +
+							song.album.mid +
+							'.jpg'
+						: '',
 				})),
 			)
 		})
@@ -148,7 +156,9 @@ export class QQMusicApi {
 		durationMs: number,
 		signal?: AbortSignal,
 	): ResultAsync<LyricProviderResponseData, Error> {
-		return this.search(keyword, 10, signal).andThen((songs) => {
+		return this.search(keyword, 10, signal).andThen((results) => {
+			const songs = results.filter((song) => sameSongTitle(song.title, keyword))
+
 			if (!songs || songs.length === 0) {
 				return errAsync(new Error('No songs found on QQ Music'))
 			}

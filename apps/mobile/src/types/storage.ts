@@ -13,6 +13,7 @@ export interface AppStorageSchema {
 	'player-storage-full': string
 	wbi_keys: string
 	music_chart: string
+	[key: `songArtist:${string}`]: string
 	'chart:netease': string
 	'chart:qq': string
 	'chart:kugou': string

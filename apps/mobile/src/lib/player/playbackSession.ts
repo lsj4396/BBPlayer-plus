@@ -137,6 +137,18 @@ async function submitTracksImpl(
 	applyResumeStrategy(context.mode)
 
 	if (options.playNext) {
+		// 队列中位于当前曲目之前的曲目移走后，当前下标会减一。
+		const queue = await Orpheus.getQueue()
+		const existing = queue.findIndex((row) => row.id === options.tracks[0].id)
+		const playing = await Orpheus.getCurrentTrack()
+		const current = queue.findIndex((row) => row.id === playing?.id)
+
+		if (existing >= 0 && existing < current) {
+			await Orpheus.moveTrack(existing, current)
+
+			return
+		}
+
 		await traceSpan(span, { name: 'Orpheus.playNext', op: 'function' }, () =>
 			Orpheus.playNext(options.tracks[0]),
 		)

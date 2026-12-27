@@ -2,6 +2,7 @@ import { parseYrc } from '@bbplayer/splash/src/converter/netease'
 import { errAsync, okAsync, type ResultAsync } from 'neverthrow'
 
 import { NeteaseApiError } from '@/lib/errors/thirdparty/netease'
+import { sameSongTitle } from '@/lib/utils/songTitle'
 import type {
 	NeteaseLyricResponse,
 	NeteasePlaylistResponse,
@@ -101,6 +102,8 @@ export class NeteaseApi {
 				// 个别歌曲（如纯音乐、下架条目）可能没有 ar，不能让一首歌毁掉整批结果
 				artist: song.ar?.[0]?.name ?? '未知歌手',
 				remoteId: song.id,
+				album: song.al?.name,
+				coverUrl: song.al?.picUrl,
 			}))
 		})
 	}
@@ -136,7 +139,11 @@ export class NeteaseApi {
 	): ResultAsync<LyricProviderResponseData, NeteaseApiError> {
 		return this.search({ keywords: keyword, limit: 10 }, signal).andThen(
 			(searchResult) => {
-				if (searchResult.length === 0) {
+				const filtered = searchResult.filter((song) =>
+					sameSongTitle(song.title, keyword),
+				)
+
+				if (!filtered.length) {
 					return errAsync(
 						new NeteaseApiError({
 							message: '未搜索到相关歌曲\n\n搜索关键词：' + keyword,
@@ -145,9 +152,11 @@ export class NeteaseApi {
 					)
 				}
 
-				// const bestMatch = this.findBestMatch(songs, keyword, targetDurationMs)
-				// 相信网易云... 哥们儿写的规则太屎了
-				const bestMatch = searchResult[0]
+				const bestMatch = filtered.sort(
+					(a, b) =>
+						Math.abs(a.duration * 1000 - _targetDurationMs) -
+						Math.abs(b.duration * 1000 - _targetDurationMs),
+				)[0]
 
 				return this.getLyrics(bestMatch.remoteId as number, signal).andThen(
 					(lyricsResponse) => {

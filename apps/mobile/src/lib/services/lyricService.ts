@@ -5,6 +5,12 @@ import type { Span } from '@sentry/react-native'
 import * as FileSystem from 'expo-file-system'
 import { errAsync, okAsync, Result, ResultAsync } from 'neverthrow'
 
+import {
+	selectSubtitle,
+	subtitleLabel,
+	subtitleLines,
+	subtitlesToLrc,
+} from '@/features/player/utils/subtitles'
 import { useAppStore } from '@/hooks/stores/useAppStore'
 import { bilibiliApi } from '@/lib/api/bilibili/api'
 import {
@@ -27,6 +33,7 @@ import {
 	traceOperationResult,
 	traceSpan,
 } from '@/lib/tracing'
+import { sameSongTitle } from '@/lib/utils/songTitle'
 import type { BilibiliTrack, Track } from '@/types/core/media'
 import type {
 	LyricFileData,
@@ -59,26 +66,6 @@ class LyricService {
 	private requestedPushLyricsTrackId: string | null = null
 	private pushLyricsToOverlaysPromise: Promise<void> | null = null
 
-	private cleanKeyword(keyword: string): string {
-		const priorityRegex = /《(.+?)》|「(.+?)」/
-		const priorityMatch = priorityRegex.exec(keyword)
-
-		if (priorityMatch) {
-			logger.debug('lyrics.keyword.priority_matched', {
-				'lyrics.keyword': priorityMatch[1],
-				'lyrics.marker': priorityMatch[2],
-			})
-
-			return priorityMatch[1] || priorityMatch[2]
-		}
-
-		const replacedKeyword = keyword.replace(/【.*?】|“.*?”/g, '').trim()
-		const result = replacedKeyword.length > 0 ? replacedKeyword : keyword
-		logger.debug('lyrics.keyword.cleaned', { 'lyrics.keyword': result })
-
-		return result
-	}
-
 	/**
 	 * 从多个数据源中获取最佳匹配的歌词
 	 * @param track
@@ -90,7 +77,11 @@ class LyricService {
 		preciseKeyword?: string,
 		source?: 'auto' | 'netease' | 'qqmusic' | 'kugou',
 	) {
-		const keyword = preciseKeyword ?? this.cleanKeyword(track.title)
+		const keyword =
+			preciseKeyword && sameSongTitle(preciseKeyword, track.title)
+				? preciseKeyword
+				: track.title
+
 		const durationMs = track.duration * 1000
 
 		// Keep track of abort controllers for cancellation
@@ -107,6 +98,13 @@ class LyricService {
 
 			return apiCall(controller.signal)
 				.map((res) => {
+					if (
+						!res.lrc ||
+						!parseAndMergeLyrics({ ...res, lrc: res.lrc }).some((row) =>
+							row.content.trim(),
+						)
+					)
+						throw Error('缺少有效时间轴')
 					logger.debug('lyrics.provider.completed', {
 						'lyrics.provider': providerName,
 					})
@@ -218,30 +216,62 @@ class LyricService {
 		)
 
 		const fetchFromNetwork = (): ResultAsync<LyricFileData, CustomError> => {
-			// Bilibili 特殊处理
-			if (
-				track.source === 'bilibili' &&
-				track.bilibiliMetadata.bvid &&
-				track.bilibiliMetadata.cid
-			) {
-				return ResultAsync.fromSafePromise(
-					this.getPreciseMusicNameOnBilibiliVideo(track.bilibiliMetadata),
-				)
-					.andThen((musicName) => {
-						const lyricSource =
-							useAppStore.getState().settings.lyricSource ?? 'auto'
+			const source = useAppStore.getState().settings.lyricSource ?? 'auto'
 
-						return this.getBestMatchedLyrics(track, musicName, lyricSource)
-					})
-					.andThen((lyrics) => this.processAndSaveLyrics(lyrics, track, span))
-			}
+			return this.getBestMatchedLyrics(track, track.title, source)
+				.andThen((lyrics) => this.processAndSaveLyrics(lyrics, track, span))
+				.orElse((error) => {
+					if (track.source !== 'bilibili' || error.type !== 'LyricNotFound')
+						return errAsync(error)
 
-			// 标准源处理
-			const lyricSource = useAppStore.getState().settings.lyricSource ?? 'auto'
+					return ResultAsync.fromPromise(
+						(async () => {
+							const { bvid, cid } = track.bilibiliMetadata
 
-			return this.getBestMatchedLyrics(track, undefined, lyricSource).andThen(
-				(lyrics) => this.processAndSaveLyrics(lyrics, track, span),
-			)
+							const part =
+								cid ||
+								(await bilibiliApi.getVideoDetails({ bvid })).unwrapOr(null)
+									?.cid
+
+							if (!part) throw error
+
+							const info = await bilibiliApi.getWebPlayerInfo({
+								bvid,
+								cid: part,
+							})
+
+							if (info.isErr()) throw error
+
+							const subs = (info.value.subtitle?.subtitles ?? []).filter(
+								(t) => t.subtitle_url && t.lan,
+							)
+
+							const first = selectSubtitle(subs, 'zh-CN')
+
+							for (const sub of [first, ...subs.filter((s) => s !== first)]) {
+								if (!sub) continue
+
+								const body = await bilibiliApi.getSubtitle({
+									url: sub.subtitle_url,
+								})
+
+								if (body.isErr()) continue
+								const lines = subtitleLines(body.value)
+
+								if (lines.length)
+									return {
+										id: track.uniqueKey,
+										lrc: subtitlesToLrc(lines, track.title),
+										updateTime: Date.now(),
+										subtitleLabel: subtitleLabel(sub),
+									} satisfies LyricFileData
+							}
+
+							throw error
+						})(),
+						() => error,
+					)
+				})
 		}
 
 		// 先尝试本地获取
@@ -267,6 +297,12 @@ class LyricService {
 				}
 
 				const parsed = parsedResult.value
+
+				if (
+					parsed?.matchedTitle &&
+					!sameSongTitle(parsed.matchedTitle, track.title)
+				)
+					throw Error('曲目标题已更改')
 
 				if (!parsed) {
 					throw new Error('Invalid lyric format', {
@@ -336,6 +372,7 @@ class LyricService {
 	): ResultAsync<LyricFileData, CustomError> {
 		const lyricFileData: LyricFileData = {
 			...lyrics,
+			matchedTitle: track.title,
 			id: track.uniqueKey,
 			updateTime: Date.now(),
 		}

@@ -1,7 +1,8 @@
 import CryptoJS from 'crypto-js'
-import { errAsync, ResultAsync } from 'neverthrow'
+import { errAsync, okAsync, ResultAsync } from 'neverthrow'
 import { fetch } from 'react-native-nitro-fetch'
 
+import { sameSongTitle } from '@/lib/utils/songTitle'
 import type {
 	KugouLyricDownloadResponse,
 	KugouLyricSearchResponse,
@@ -27,6 +28,7 @@ export class KugouApi {
 		keyword: string,
 		limit = 10,
 		signal?: AbortSignal,
+		page = 1,
 	): ResultAsync<LyricSearchResult, Error> {
 		const params = new URLSearchParams({
 			api_ver: '1',
@@ -37,12 +39,12 @@ export class KugouApi {
 			tag: '1',
 			sver: '5',
 			showtype: '10',
-			page: '1',
+			page: String(page),
 			keyword: keyword,
 			version: '8990',
 		})
 
-		const url = `http://mobilecdn.kugou.com/api/v3/search/song?${params.toString()}`
+		const url = `https://mobiles.kugou.com/api/v3/search/song?${params.toString()}`
 
 		return ResultAsync.fromPromise(
 			fetch(url, { headers: this.getHeaders(), signal }).then((res) => {
@@ -53,18 +55,21 @@ export class KugouApi {
 				return res.json() as Promise<KugouSearchResponse>
 			}),
 			(e) => new Error('Failed to search Kugou', { cause: e }),
-		).map((res) => {
+		).andThen((res) => {
 			if (res.status !== 1 || !res.data?.info) {
-				return []
+				return errAsync(Error('酷狗搜索暂不可用'))
 			}
 
-			return res.data.info.map((song) => ({
-				source: 'kugou' as const,
-				duration: song.duration,
-				title: song.songname || song.filename,
-				artist: song.singername,
-				remoteId: song.hash,
-			}))
+			return okAsync(
+				res.data.info.map((song) => ({
+					source: 'kugou' as const,
+					duration: song.duration,
+					title: song.songname || song.filename,
+					artist: song.singername,
+					remoteId: song.hash,
+					album: song.album_name,
+				})),
+			)
 		})
 	}
 
@@ -133,7 +138,9 @@ export class KugouApi {
 		durationMs: number,
 		signal?: AbortSignal,
 	): ResultAsync<LyricProviderResponseData, Error> {
-		return this.search(keyword, 10, signal).andThen((songs) => {
+		return this.search(keyword, 10, signal).andThen((results) => {
+			const songs = results.filter((song) => sameSongTitle(song.title, keyword))
+
 			if (!songs || songs.length === 0) {
 				return errAsync(new Error('No songs found on Kugou'))
 			}

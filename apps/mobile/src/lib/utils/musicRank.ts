@@ -118,3 +118,12 @@ export function platformStatus(snapshot: PlatformChart) {
 		.filter(Boolean)
 		.join(' · ')
 }
+
+export const searchNames = {
+	all: '聚合',
+	bilibili: 'B 站',
+	qqmusic: 'QQ 音乐',
+	netease: '网易云',
+	kugou: '酷狗',
+	up: 'UP 主',
+} as const

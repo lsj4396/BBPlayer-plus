@@ -23,7 +23,7 @@ export interface ParsedLrc {
 	offset?: number // 单位秒
 }
 
-export type LyricSearchResult = (
+export type LyricSearchResult = ({ album?: string; coverUrl?: string } & (
 	| {
 			source: 'netease'
 			duration: number // 秒
@@ -45,9 +45,11 @@ export type LyricSearchResult = (
 			artist: string
 			remoteId: string
 	  }
-)[]
+))[]
 
 export interface LyricFileData {
+	matchedTitle?: string
+	subtitleLabel?: string
 	id: string // 歌曲唯一ID
 	updateTime: number // 缓存时间
 
