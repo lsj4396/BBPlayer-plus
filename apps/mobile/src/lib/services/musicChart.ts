@@ -26,47 +26,58 @@ function isSongVideo(title: string, category: string, duration: number) {
 	)
 }
 
+const day = 86400000
+
+const musicCategory =
+	/^(原创音乐|翻唱|演奏|音乐现场|VOCALOID·UTAU|音乐粉丝饭拍|MV|AI音乐|音乐综合|人力VOCALOID)$/i
+
 export async function loadMusicChart(
 	previous?: ChartSnapshot,
 	refresh = false,
 	signal?: AbortSignal,
 ) {
 	const updated = Date.now()
-
-	if (!refresh && previous?.items.length && updated - previous.updated < 900000)
-		return { ...previous, stale: false }
-	const result = await bilibiliApi.getPopularVideos({ partition: '3', signal })
+	const age = (v: Entry) => updated - v.pubdate * 1000
 	const pool = new Map<string, Entry>()
 
 	for (const v of previous?.items ?? []) {
-		if (updated - v.pubdate * 1000 <= 30 * 86400000) pool.set(v.bvid, v)
+		if (age(v) >= 0 && age(v) <= 30 * day) pool.set(v.bvid, v)
 	}
 
-	let count = 0
+	const cached = [...pool.values()]
 
-	if (result.isOk()) {
-		for (const {
-			aid,
-			bvid,
-			title,
-			pic,
-			owner,
-			duration,
-			pubdate,
-			tname,
-			stat,
-		} of result.value) {
+	if (
+		!refresh &&
+		previous &&
+		!previous.stale &&
+		updated >= previous.updated &&
+		updated - previous.updated < 900000 &&
+		cached.some((v) => age(v) <= 7 * day)
+	)
+		return { ...previous, items: cached }
+
+	const fresh = new Set<string>()
+	let fallback = false
+	let fetched = 0
+	let failure = ''
+
+	function collect(items: Entry[], popular: boolean) {
+		for (const v of items) {
+			const { aid, bvid, title, pic, owner, duration, pubdate, tname, stat } = v
+
+			// 新版分区榜也有跨区推荐，只采纳能确认属于音乐分区的视频。
 			if (
 				!bvid ||
 				!owner ||
 				!stat ||
-				!pubdate ||
+				!title ||
 				!duration ||
-				!isSongVideo(title, tname ?? '', duration)
+				!musicCategory.test(tname ?? '') ||
+				!isSongVideo(title, tname ?? '', duration) ||
+				!Number.isFinite(age(v)) ||
+				age(v) < 0 ||
+				age(v) > 30 * day
 			)
-				continue
-
-			if (updated - pubdate * 1000 > 30 * 86400000 || pubdate * 1000 > updated)
 				continue
 			const { view, favorite, like, coin } = stat
 			pool.set(bvid, {
@@ -80,18 +91,43 @@ export async function loadMusicChart(
 				tname,
 				stat: { view, favorite, like, coin },
 			})
-			count++
+			fetched++
+
+			if (age(v) <= 7 * day) fresh.add(bvid)
+
+			if (popular) fallback = true
 		}
 	}
 
-	if (!count && !pool.size)
-		throw Error(
-			result.isErr() ? result.error.message : '音乐区暂时没有可用的榜单数据',
-		)
+	const result = await bilibiliApi.getPopularVideos({
+		partition: '1003',
+		signal,
+	})
 
-	return {
-		updated: count ? updated : (previous?.updated ?? 0),
-		items: [...pool.values()],
-		stale: !count,
+	if (result.isOk()) collect(result.value, false)
+	else failure = result.error.message
+
+	for (let page = 1; page <= 5 && fresh.size < 10; page++) {
+		if (signal?.aborted) break
+		const response = await bilibiliApi.getPopularPage(page, signal)
+
+		if (response.isErr()) {
+			failure ||= response.error.message
+			break
+		}
+
+		collect(response.value, true)
+
+		if (response.value.length < 50) break
 	}
+
+	if (signal?.aborted) throw Error('榜单请求已取消')
+
+	if (!pool.size)
+		throw Error(failure || '音乐区和全站热门中都没有近 30 天的合适投稿')
+
+	// 仅命中本地缓存时，即使接口返回 200 也不能把旧快照标成刚刚刷新。
+	if (!fetched && previous) return { ...previous, items: cached, stale: true }
+
+	return { updated, items: [...pool.values()], fallback, stale: false }
 }

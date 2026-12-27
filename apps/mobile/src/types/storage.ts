@@ -13,6 +13,9 @@ export interface AppStorageSchema {
 	'player-storage-full': string
 	wbi_keys: string
 	music_chart: string
+	'chart:netease': string
+	'chart:qq': string
+	'chart:kugou': string
 	enable_old_school_style_lyric: boolean
 	player_background_style: 'gradient' | 'md3' | 'streamer'
 	now_playing_bar_style: 'float' | 'bottom'

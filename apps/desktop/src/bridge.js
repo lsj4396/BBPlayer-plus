@@ -54,7 +54,7 @@ async function request({ endpoint, params, signal, payload, skipCookie }) {
 	if (!res.ok) throw Error('B 站请求失败 ' + res.status)
 	const { code, message, data } = await res.json()
 	if (code !== 0 && !(code === -101 && data?.wbi_img))
-		throw Error(message || 'B 站错误 ' + code)
+		throw Error('B 站错误 ' + code + (message ? ' · ' + message : ''))
 	return data
 }
 const send = (options) =>

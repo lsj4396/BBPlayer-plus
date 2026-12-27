@@ -39,6 +39,7 @@ export interface BilibiliTrack extends BaseTrack {
 		// 运行时产生的数据，在获取流后才会存在
 		bilibiliStreamUrl?: {
 			url: string
+			backupUrls?: string[]
 			quality: number
 			getTime: number
 			type: 'mp4' | 'dash' | 'local'

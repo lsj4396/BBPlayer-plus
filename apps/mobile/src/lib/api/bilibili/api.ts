@@ -112,6 +112,15 @@ export class BilibiliApi {
 			.map((response) => response?.list ?? [])
 	}
 
+	getPopularPage(page: number, signal?: AbortSignal) {
+		return this.client
+			.get<{ list: BilibiliVideoDetails[] } | null>({
+				endpoint: `/x/web-interface/popular?ps=50&pn=${page}`,
+				signal,
+			})
+			.map((response) => response?.list ?? [])
+	}
+
 	/**
 	 * 获取用户收藏夹列表
 	 */
@@ -404,6 +413,7 @@ export class BilibiliApi {
 
 				return okAsync({
 					url: durl[0].url,
+					backupUrls: durl[0].backup_url,
 					quality: 114514,
 					getTime: Date.now() + 60 * 1000, // Add 60s buffer
 					type: 'mp4' as const,
@@ -428,6 +438,7 @@ export class BilibiliApi {
 
 				return okAsync({
 					url: dash.flac.audio.baseUrl,
+					backupUrls: dash.flac.audio.backupUrl ?? dash.flac.audio.backup_url,
 					quality: dash.flac.audio.id,
 					getTime: Date.now() + 60 * 1000, // Add 60s buffer
 					type: 'dash' as const,
@@ -461,6 +472,7 @@ export class BilibiliApi {
 			if (targetAudio) {
 				stream = {
 					url: targetAudio.baseUrl,
+					backupUrls: targetAudio.backupUrl ?? targetAudio.backup_url,
 					quality: targetAudio.id,
 					getTime,
 					type: 'dash',
@@ -480,6 +492,8 @@ export class BilibiliApi {
 				if (highestQualityAudio) {
 					stream = {
 						url: highestQualityAudio.baseUrl,
+						backupUrls:
+							highestQualityAudio.backupUrl ?? highestQualityAudio.backup_url,
 						quality: highestQualityAudio.id,
 						getTime,
 						type: 'dash',

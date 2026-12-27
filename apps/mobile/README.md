@@ -36,6 +36,29 @@ mise -C apps/mobile run start:production-debug
 覆盖安装还需要兼容的 `versionCode`；调试版本如果升级了数据库，旧正式版可能无法读取，
 建议先使用应用的备份功能保留数据。
 
+## Windows 本地构建 Android 预览包
+
+在较短的工作区路径下使用 Node.js 24、项目指定的 pnpm、JDK 21 和 Android SDK。当前工程使用 Android SDK Platform 37.0、Build Tools 37.0.0、NDK 27.1.12297006 和 CMake 3.22.1。在项目根目录打开 PowerShell，按实际安装位置设置 SDK 路径。
+
+```powershell
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$env:APP_VARIANT = "preview"
+$env:ABI_FILTERS = "arm64-v8a"
+$env:SENTRY_DISABLE_AUTO_UPLOAD = "true"
+pnpm install --frozen-lockfile
+$env:NODE_ENV = "production"
+if (!(Test-Path apps/mobile/android/gradlew.bat)) {
+    pnpm --filter @bbplayer/mobile exec expo prebuild --platform android --no-install
+}
+$init = (Resolve-Path scripts/windows-android.gradle).Path
+.\apps\mobile\android\gradlew.bat -p apps/mobile/android :app:assembleRelease --max-workers=2 -I $init '-Pkotlin.compiler.execution.strategy=in-process' -PreactNativeArchitectures=arm64-v8a
+```
+
+已有 Android 工程时先核对 `apps/mobile/android/app/build.gradle` 的应用 ID 为 `com.roitium.bbplayer.preview`。切换变体前请备份本地原生改动并重新生成工程。Windows 专用的 Gradle 初始化脚本缩短 pnpm 路径和 CMake 目录，避免 Ninja 的长路径错误。
+
+APK 输出到 `apps/mobile/android/app/build/outputs/apk/release/`。预览包使用本地 debug 签名，供 ARM64 设备测试，和正式版数据独立。
+
 ## EAS 构建和模拟器
 
 在仓库根目录执行，`<version>` 为输出 APK 的文件名前缀：

@@ -8,6 +8,10 @@ import { neteaseApi } from '@/lib/api/netease/api'
 import { qqMusicApi } from '@/lib/api/qqmusic/api'
 import { externalPlaylistService as external } from '@/lib/services/externalPlaylistService'
 import { loadMusicChart } from '@/lib/services/musicChart'
+import {
+	loadPlatformChart,
+	chartCandidates,
+} from '@/lib/services/platformCharts'
 import { importTitle } from '@/lib/utils/importTitle'
 import { parseExternalPlaylistInfo } from '@/lib/utils/playlistUrlParser'
 import { parseDurationString } from '@/utils/time'
@@ -95,21 +99,49 @@ export async function stream(t, quality) {
 			enableDolby: false,
 		}),
 	)
-	const url = new URL(source.url)
-	if (
-		url.protocol !== 'https:' ||
-		!/\.(bilivideo\.(com|cn)|bilibili\.com|hdslb\.com)$/i.test(url.hostname)
-	)
-		throw Error('音频地址不可用')
+	const urls = []
+	for (const raw of [source.url, ...(source.backupUrls ?? [])]) {
+		if (!URL.canParse(raw)) continue
+		const url = new URL(raw)
+		if (
+			url.protocol === 'https:' &&
+			!url.username &&
+			!url.password &&
+			/\.(bilivideo\.(com|cn)|bilibili\.com|hdslb\.com)$/i.test(url.hostname) &&
+			!urls.includes(url.href)
+		)
+			urls.push(url.href)
+	}
+	if (!urls.length) throw Error('音频地址不可用')
 	return {
 		resolved,
-		url: url.href,
+		url: urls[0],
+		urls,
 		quality: source.quality,
 		volume: source.volume,
 	}
 }
 let matching
 export const catalog = {
+	// 只读取 B 站合集元数据，打开歌单后再根据分 P 展示曲目。
+	async popular(topic) {
+		const keyword = (topic === '全部' ? '' : topic + ' ') + '音乐 歌单 合集'
+		const { result } = await unwrap(bili.searchVideos({ keyword, page: 1 }))
+		return result
+			.filter((v) => parseDurationString(v.duration) >= 600)
+			.map((v) => ({ ...track(v), views: Number(v.play) || 0 }))
+			.sort((a, b) => b.views - a.views)
+	},
+	platformChart: (source, previous, refresh) =>
+		loadPlatformChart(source, previous, refresh),
+	async chartMatches(song) {
+		const choices = await chartCandidates(song)
+		return choices.map(({ video, score }) => ({
+			track: track(video, song),
+			author: video.author,
+			score,
+		}))
+	},
 	async chart(previous, refresh) {
 		const snapshot = await loadMusicChart(previous, refresh)
 		return {
@@ -203,19 +235,16 @@ export const catalog = {
 			})),
 		}
 	},
-	async podcast(t) {
+	async videoText(t) {
 		const resolved = await resolve(t)
 		const info = await unwrap(bili.getWebPlayerInfo(resolved))
 		return {
 			chapters: normalizeChapters(info.view_points, resolved.duration),
-			subs: (info.subtitle?.subtitles || []).map((s) => ({
-				name: s.lan_doc,
-				url: s.subtitle_url,
-			})),
+			subs: (info.subtitle?.subtitles || []).filter(s=>s?.subtitle_url && s.lan),
 		}
 	},
 	async subtitle(url) {
-		return (await unwrap(bili.getSubtitle({ url }))).body
+		return unwrap(bili.getSubtitle({ url }))
 	},
 	async playlist(text) {
 		const input = parseExternalPlaylistInfo(text) || {
@@ -244,29 +273,16 @@ export const catalog = {
 		)
 		if (res.isErr() && !controller.signal.aborted) throw res.error
 	},
-	async lyrics(q, seconds, source = 'auto') {
-		for (const [name, provider] of Object.entries(providers)) {
-			if (source !== 'auto' && name !== source) continue
-			try {
-				const lyrics = await unwrap(
-					provider.searchBestMatchedLyrics(q, seconds * 1000),
-				)
-				if (lyrics?.lrc?.trim()) return { ...lyrics, source: name }
-			} catch {
-				continue
-			}
-		}
-		throw Error('未匹配到歌词，可手动搜索或粘贴 LRC')
-	},
 	async candidates(q, source) {
+ const signal=AbortSignal.timeout(6000)
 		const result = await Promise.allSettled(
 			Object.entries(providers)
 				.filter(([name]) => source === 'auto' || name === source)
 				.map(([name, p]) =>
 					unwrap(
 						name === 'netease'
-							? p.search({ keywords: q, limit: 10 })
-							: p.search(q, 10),
+							? p.search({ keywords: q, limit: 10 },signal)
+							: p.search(q, 10,signal),
 					),
 				),
 		)
@@ -276,6 +292,6 @@ export const catalog = {
 		if (!Object.hasOwn(providers, source) || !/^[a-zA-Z0-9]+$/.test(remoteId))
 			throw Error('无效歌词编号')
 		const p = providers[source]
-		return { ...p.parseLyrics(await unwrap(p.getLyrics(remoteId))), source }
+		return { ...p.parseLyrics(await unwrap(p.getLyrics(remoteId,AbortSignal.timeout(5000)))), source }
 	},
 }

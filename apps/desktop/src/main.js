@@ -10,7 +10,6 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { pathToFileURL } from 'node:url'
 
 import {
 	app,
@@ -27,6 +26,7 @@ import {
 
 import { site, biliSession, fetch, BILIBILI_WEB_USER_AGENT } from './bridge'
 import { catalog, stream } from './catalog'
+import { serveMedia } from './media.mjs'
 import { shared } from './shared'
 import { tagAudio } from './tags'
 
@@ -123,17 +123,7 @@ function signIn() {
 async function media(request) {
 	const item = resources.get(new URL(request.url).pathname.slice(1))
 	if (!item) return new Response(null, { status: 404 })
-	const range = request.headers.get('range')
-	const extra = range ? { Range: range } : {}
-	const res = await net.fetch(item.url, {
-		headers: item.local ? extra : { ...headers, ...extra },
-		credentials: 'omit',
-		signal: request.signal,
-	})
-	const h = new Headers(res.headers)
-	h.set('Access-Control-Allow-Origin', '*')
-	h.set('Content-Type', 'audio/mp4')
-	return new Response(res.body, { status: res.status, headers: h })
+	return serveMedia(request, item, globalThis.fetch, headers)
 }
 const actions = {
 	shared,
@@ -151,10 +141,10 @@ const actions = {
 		const file = cachePath(t)
 		const local = existsSync(file)
 		const item = local
-			? { url: pathToFileURL(file).href, quality: '离线', resolved: t }
+			? { quality: '离线', resolved: t }
 			: await stream(t, quality)
 		const id = randomUUID()
-		resources.set(id, { url: item.url, local })
+		resources.set(id, local ? { file } : { urls: item.urls })
 		if (resources.size > 12) resources.delete(resources.keys().next().value)
 		return {
 			src: 'bbmedia://audio/' + id,

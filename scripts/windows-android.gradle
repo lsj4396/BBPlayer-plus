@@ -1,0 +1,51 @@
+// Windows 下 pnpm 的真实路径可能超过 Ninja 的路径长度上限。
+// 只调整本次构建的 CMake 工作目录，保留各模块的源码和 Gradle 输出位置。
+gradle.beforeProject { project ->
+    if (System.getProperty('os.name').startsWith('Windows')) {
+        // React Native 生成的绝对源文件名也可能超过 260 个字符。
+        // 仅在 pnpm 的链接确实指向同一个包时，才改用工作区内的短路径。
+        if (project.path == ':app') {
+            project.tasks.matching { it.name == 'generateAutolinkingNewArchitectureFiles' }.configureEach { task ->
+                def generated = project.layout.buildDirectory.file('generated/autolinking/src/main/jni/Android-autolinking.cmake')
+                def modules = new File(project.rootDir.parentFile, 'node_modules')
+                task.doLast {
+                    def file = generated.get().asFile
+                    if (!file.isFile()) return
+                    def content = file.getText('UTF-8')
+                    def pattern = ~'([A-Za-z]:/[^"]*?/node_modules/[.]pnpm/[^/]+/node_modules/((?:@[^/]+/)?[^/]+))(?=/android/)'
+                    def shortPaths = content.replaceAll(pattern) { full, target, name ->
+                        def link = new File(modules, name)
+                        if (link.exists() && java.nio.file.Files.isSameFile(link.toPath(), new File(target).toPath())) {
+                            return link.absolutePath.replace(File.separator, '/')
+                        }
+                        return full
+                    }
+                    // Ninja 在下一次增量编译时还会校验 Gradle 缓存里的头文件。
+                    def headerFix = new File(project.rootDir, '../../../scripts/windows-react-headers.cmake').canonicalPath.replace(File.separator, '/')
+                    def includeFix = 'include("' + headerFix + '")'
+                    if (!shortPaths.contains(includeFix)) shortPaths = includeFix + '\n' + shortPaths
+                    if (content != shortPaths) file.setText(shortPaths, 'UTF-8')
+                }
+            }
+        }
+        ['com.android.application', 'com.android.library'].each { pluginId ->
+            project.pluginManager.withPlugin(pluginId) {
+                project.androidComponents.finalizeDsl { android ->
+                    if (android.externalNativeBuild.cmake.path != null) {
+                        def key = project.path == ':app' ? 'app' : Integer.toHexString(project.path.hashCode())
+                        // 目录自身过深时 CMake 无法缩写长对象名，要给哈希和文件名留出空间。
+                        def longNames = project.name in ['app', 'react-native-reanimated', 'sentry_react-native']
+                        android.externalNativeBuild.cmake.buildStagingDirectory =
+                            new File(project.rootDir, longNames ? "../../../.cxx/${key}" : ".cxx/${key}").canonicalFile
+                        android.defaultConfig.externalNativeBuild.cmake.arguments.addAll([
+                            longNames ? '-DCMAKE_OBJECT_PATH_MAX=245' : '-DCMAKE_OBJECT_PATH_MAX=190',
+                            '-DCMAKE_JOB_POOLS=compile=2;link=1',
+                            '-DCMAKE_JOB_POOL_COMPILE=compile',
+                            '-DCMAKE_JOB_POOL_LINK=link'
+                        ])
+                    }
+                }
+            }
+        }
+    }
+}

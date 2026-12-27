@@ -74,3 +74,6 @@ codedb.snapshot
 
 # 截图源文件（不提交）
 assets/screenshots/
+
+# Windows Android CMake 临时构建目录
+/.cxx/
