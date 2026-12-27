@@ -15,6 +15,7 @@ import { queryClient } from '@/lib/config/queryClient'
 import { playlistFacade } from '@/lib/facades/playlist'
 import { syncFacade } from '@/lib/facades/syncBilibiliPlaylist'
 import { playlistService } from '@/lib/services/playlistService'
+import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import { listQueue } from '@/lib/utils/listQueue'
 import type { Track } from '@/types/core/media'
 import { addToQueue, getInternalPlayUri } from '@/utils/player'
@@ -56,12 +57,7 @@ async function findLiked() {
 
 	if (result.isErr()) throw result.error
 
-	const list = result.value.find(
-		(p) =>
-			p.title === '我喜欢' &&
-			p.type === 'local' &&
-			p.shareRole !== 'subscriber',
-	)
+	const list = result.value.find(isLikedPlaylist)
 
 	if (list) return list.id
 
@@ -201,9 +197,7 @@ export default function QuickActions({
 	const { data: lists } = usePlaylistsContainingTrack(id)
 	const { data } = useBatchDownloadStatus(id ? [id] : [])
 
-	const liked =
-		lists?.some((l) => l.title === '我喜欢' && l.shareRole !== 'subscriber') ??
-		false
+	const liked = lists?.some(isLikedPlaylist) ?? false
 
 	const [working, setWorking] = useState('')
 	const [failed, setFailed] = useState('')

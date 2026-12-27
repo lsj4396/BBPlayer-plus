@@ -2,7 +2,7 @@
 
 **[下载最新版本](https://github.com/lsj4396/my-bbplayer/releases/latest) · [历史版本](https://github.com/lsj4396/my-bbplayer/releases) · [反馈问题](https://github.com/lsj4396/my-bbplayer/issues)**
 
-[Windows x64 2.11.1](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.1) · [Android ARM64 2.11.0](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.0) · [MIT](LICENSE)
+[Windows x64 2.11.1](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.1) · [Android ARM64 2.11.2](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.2) · [MIT](LICENSE)
 
 My-BBPlayer 是基于 BBPlayer 独立维护的音乐播放器。这个分支把原有的移动端收听体验带到 Windows，在两端统一搜索、收藏和排队操作。你可以通过歌曲名或歌手查找音乐信息，再从可访问的 B 站视频中选择版本。
 
@@ -15,7 +15,7 @@ My-BBPlayer 是基于 BBPlayer 独立维护的音乐播放器。这个分支把�
 | 使用环境 | 选择附件 | 安装方式 |
 | --- | --- | --- |
 | Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.1/My-BBPlayer-2.11.1-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-win-x64\BBPlayer.exe`。请保留同目录的运行库、授权文件和 resources。 |
-| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.0/My-BBPlayer-2.11.0-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
+| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.2/My-BBPlayer-2.11.2-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
 
 Windows 包未做 Authenticode 签名。升级前在系统托盘退出旧版，备份歌单，再将新版解压到新目录。桌面版沿用原有的 BBPlayer Desktop 本机数据目录。Android 使用独立签名和包名 `com.lsj4396.mybbplayer`，可与原版或预览版共存。首次切换请先在旧应用中备份，再在新应用里恢复兼容的数据。后续升级使用同一签名的较新 APK 覆盖安装。请通过本仓库 Releases 更新。
 
@@ -25,21 +25,13 @@ Windows 包未做 Authenticode 签名。升级前在系统托盘退出旧版，�
 
 ### 音乐排行榜
 
-在 Windows 2.11.1 中打开 **音乐库 → 排行榜**，选择 QQ 音乐、酷狗音乐或网易云音乐，即可浏览平台公开目录中的各类榜单和原始排名。Windows 端移除了 B 站热门榜单，仍保留 B 站音源匹配。
+Windows 和 Android 都可以从 **音乐库 → 排行榜** 打开 QQ 音乐、酷狗音乐和网易云音乐的公开榜单。Android 也可以从「发现」首页直接进入。按平台保留原始排名及巅峰榜等分组。榜单目录缓存 15 分钟，可手动刷新。两端都已移除 B 站热门榜单，保留 B 站音源匹配。
 
-Android 在 **搜索 → 热门歌曲榜** 切换以下四个榜单。
+### 歌单浏览与搜索
 
-| 榜单 | 排名和收录范围 |
-| --- | --- |
-| B 站热门歌曲榜 | 按投稿时间筛选近 7 天或 30 天，客户端计算综合分，最多显示 100 首 |
-| QQ 音乐热歌榜 | 保留平台排名，展示前 100 首 |
-| 网易云音乐热歌榜 | 保留平台排名，展示前 100 首 |
-| 酷狗音乐 TOP500 | 保留平台排名，当前展示前 100 首 |
-
-**B 站榜单怎么算？** 播放量占 45%，收藏量占 30%，点赞量占 15%，投币量占 10%。客户端先对各项累计次数做对数归一化，再加权排序，同分时优先展示新投稿。近 7 天和 30 天指视频的投稿时间，分数使用视频累计数据。
-
-- **筛选与补充**　优先读取 B 站音乐区分区榜，结合分区、标题和时长筛选 45 秒至 20 分钟的投稿，排除明显的教程、解说和合集。近 7 天有效新条目不足 10 首时，从全站热门最多补查 5 页，按 BV 号去重。
-- **缓存与刷新**　各榜单分别缓存 15 分钟，可手动刷新。B 站榜还会合并本机近 30 天的有效条目。刷新失败时，有旧数据就标注「仅缓存」和原更新时间。首次使用时，30 天榜可能收录不全。
+- 点击「热门歌单」切换平台。每个平台返回的歌单按播放量从高到低排列。
+- 在顶部选择「歌单」并按名称搜索。Windows 三列并排展示，Android 按来源交错排列，标明平台、创建者、曲目数和播放量。部分信息取决于平台返回值。Android 可点上方对应平台单独重试。
+- 打开在线歌单或榜单后，可按歌名、歌手或专辑筛选。用空格分隔多个关键词。查找时会继续加载后续页，清空可恢复列表。「我喜欢」和自建歌单可点击放大镜，按歌名或歌手搜索。
 
 ### 聚合搜索与作者联动
 
@@ -95,7 +87,7 @@ Android 在 **搜索 → 热门歌曲榜** 切换以下四个榜单。
 
 ### Android 适配与原版功能
 
-Android 在底部导航和大屏侧栏增加独立「设置」入口，沿用原有分区、偏好保存和大屏分栏。搜索页增加热榜入口和横向来源切换，曲目行加入紧凑操作按钮。发布版使用独立包名与签名，可与原版和预览版共存。
+Android 底部导航和大屏侧栏均提供「我喜欢」和「设置」入口。点歌曲旁的爱心即可收藏，收藏的歌曲可在「我喜欢」中搜索、排序和播放。「发现」首页提供音乐和歌单搜索、精选榜单、热门歌单及最近播放入口。搜索结果可横向切换类型，翻页按钮固定在列表下方。发布版使用独立包名与签名，可与原版和预览版共存。
 
 **沿用原版 BBPlayer 的能力** 包括 Android 的 Orpheus 播放引擎、B 站账号、视频与分 P 搜索、收藏夹、稍后再看、播放历史、下载、歌词、主题、数据备份、歌单管理和外部歌单匹配。本分支在这些能力上增加了上述双端功能，并为 Windows 单独实现了桌面界面和播放流程。
 
@@ -106,10 +98,10 @@ Android 在底部导航和大屏侧栏增加独立「设置」入口，沿用原
 | B 站 | 视频、UP 主、投稿、分 P 和账号相关内容 | 视账号、地区、视频权限和接口可用性播放、点赞或下载。部分投稿列表需要登录，可打开原空间。 |
 | QQ 音乐、网易云音乐、酷狗音乐 | 歌名、歌手及接口提供的专辑、封面、时长等信息 | 仅用于检索和匹配。播放、下载、点赞对应选中的 B 站视频。匹配不确定时需要手动选择。 |
 
-- 桌面端按需匹配队列中的外部曲目。Android 原生队列只接收当前列表中已经匹配的曲目和 B 站可播放项。不会为了排队批量请求未翻到的页面。
+- 桌面端按需匹配队列中的外部曲目。Android 单击歌曲时使用已匹配的曲目。在线歌单及榜单的「播放列表」和「加入队列」按当前筛选结果逐首匹配已加载的歌曲，不确定的版本会跳过。中途点击「停止」可结束匹配，已加入的曲目会保留。
 - 榜单、歌词和搜索依赖第三方接口。接口可能限流、返回空数据、要求登录或暂时失败。可稍后重试或切换平台。同名歌曲可能存在多个版本，字幕也可能缺失或不同步。
 - 「我喜欢」是本地歌单。两端的操作方式一致，各自维护本地数据。Windows JSON 与移动端备份格式不同，无法直接互相导入。登录凭证与下载的音频不随桌面歌单备份迁移。
-- 本次发布仅提供上述两个架构。没有提供 iOS、macOS、Linux、32 位或 Android x86 安装包。
+- 当前提供 Windows x64 和 Android ARM64 两个安装包。没有提供 iOS、macOS、Linux、32 位或 Android x86 安装包。
 
 ## 实际界面
 
@@ -119,9 +111,9 @@ Windows 的音乐库与搜索页，内容随平台返回结果变化。
 ![Windows 按名称搜索歌单](docs/screenshots/win-playlists.png)
 ![Windows 聚合搜索](docs/screenshots/win-search.png)
 
-Android 16 模拟器上的搜索和独立设置页。
+Android 16 模拟器上的「发现」和三平台歌单搜索。
 
-<img src="docs/screenshots/android-search.png" width="320" alt="Android 聚合搜索"> <img src="docs/screenshots/android-settings.png" width="320" alt="Android 设置">
+<img src="docs/screenshots/android-discovery.png" width="320" alt="Android 发现、精选榜单和热门歌单"> <img src="docs/screenshots/android-playlists.png" width="320" alt="Android 三平台歌单搜索和固定翻页栏">
 
 ## 开发和构建
 
@@ -131,6 +123,7 @@ Android 16 模拟器上的搜索和独立设置页。
 | --- | --- |
 | `apps/desktop/src`、`apps/desktop/ui` | 桌面主进程、音频转发、界面和样式 |
 | `apps/mobile/src/app`、`apps/mobile/src/features` | 移动端导航、搜索、播放页与歌单 |
+| `apps/mobile/src/lib/services/musicCatalog.mjs` | 两端共用的歌单检索、热门排序、排行榜目录和曲目分页 |
 | `apps/mobile/src/lib/services/musicSearch.ts` | 两端复用的搜索适配、并发、超时及分页 |
 | `apps/mobile/src/lib/utils/listQueue.ts` | 列表去重与下一首插入 |
 | `scripts` | Windows 上的 Android 构建与发布签名配置 |
@@ -157,7 +150,7 @@ pwsh -NoProfile -File scripts/android-release.ps1 -CreateKey
 
 ## 版本与反馈
 
-[2.11.1 更新日志](CHANGELOG.md)记录此次调整、构建校验和测试范围。[提交问题](https://github.com/lsj4396/my-bbplayer/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
+[2.11.2 更新日志](CHANGELOG.md)记录此次调整、构建校验和测试范围。[提交问题](https://github.com/lsj4396/my-bbplayer/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
 
 ## 原项目与致谢
 

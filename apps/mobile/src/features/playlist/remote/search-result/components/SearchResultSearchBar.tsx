@@ -38,6 +38,7 @@ export function SearchResultSearchBar({
 			<Searchbar
 				testID='search-result-query-input'
 				mode='bar'
+				inputStyle={{ minHeight: 44, fontSize: 15 }}
 				placeholder={placeholder}
 				value={value}
 				onChangeText={setValue}
@@ -57,10 +58,11 @@ export function SearchResultSearchBar({
 const styles = StyleSheet.create({
 	container: {
 		paddingHorizontal: 16,
-		paddingTop: 12,
+		paddingTop: 2,
 		paddingBottom: 8,
 	},
 	searchbar: {
-		borderRadius: 9999,
+		height: 44,
+		borderRadius: 22,
 	},
 })

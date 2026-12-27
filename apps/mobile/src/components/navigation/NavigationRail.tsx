@@ -3,7 +3,7 @@ import { usePathname, useRouter, useSegments } from 'expo-router'
 import type { PropsWithChildren } from 'react'
 import { useContext, useState } from 'react'
 import type { StyleProp, ViewStyle } from 'react-native'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Icon, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -71,9 +71,11 @@ export default function NavigationRail({
 				? 'library'
 				: pathname.startsWith('/settings') || pathname === '/preferences'
 					? 'settings'
-					: pathname === '/my'
-						? 'my'
-						: null
+					: pathname === '/liked'
+						? 'liked'
+						: pathname === '/my'
+							? 'my'
+							: null
 
 	// 进入二级页面后仍高亮最后所在的 Tab。
 	const [lastTab, setLastTab] = useState('search')
@@ -93,22 +95,26 @@ export default function NavigationRail({
 	const icons = activeSkin?.skins[activeSkinIndex]?.tabBar.icons
 
 	return (
-		<View
+		<ScrollView
 			accessibilityRole='tablist'
+			showsVerticalScrollIndicator={false}
 			style={[
-				styles.rail,
 				style,
 				{
+					width: NAVIGATION_RAIL_WIDTH,
 					backgroundColor: colors.elevation.level1,
-					paddingTop: insets.top + 24,
 				},
+			]}
+			contentContainerStyle={[
+				styles.rail,
+				{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 12 },
 			]}
 		>
 			{[
 				{
-					label: '搜索',
+					label: '发现',
 					path: '/' as const,
-					icon: 'magnify',
+					icon: 'compass-outline',
 					skin: icons?.home,
 					id: 'search',
 					selected: activeTab === 'search',
@@ -120,6 +126,14 @@ export default function NavigationRail({
 					skin: icons?.library,
 					id: 'library',
 					selected: activeTab === 'library',
+				},
+				{
+					label: '我喜欢',
+					path: '/liked' as const,
+					icon: activeTab === 'liked' ? 'heart' : 'heart-outline',
+					id: 'liked',
+					skin: undefined,
+					selected: activeTab === 'liked',
 				},
 				{
 					label: '我的',
@@ -214,13 +228,13 @@ export default function NavigationRail({
 					)}
 				</Pressable>
 			))}
-		</View>
+		</ScrollView>
 	)
 }
 
 const styles = StyleSheet.create({
 	overlay: { position: 'absolute', left: 0, top: 0, bottom: 0 },
-	rail: { width: NAVIGATION_RAIL_WIDTH, gap: 12, paddingHorizontal: 8 },
+	rail: { gap: 12, paddingHorizontal: 8 },
 	railTab: { alignItems: 'center', gap: 4, paddingVertical: 8 },
 	railIcon: {
 		width: 64,

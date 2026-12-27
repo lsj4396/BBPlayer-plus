@@ -21,10 +21,10 @@ import { Searchbar, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
-import Button from '@/components/common/Button'
 import { alert } from '@/components/modals/AlertModal'
 import NativeTabPage from '@/components/NativeTabPage'
 import SkinAppbarBackground from '@/components/navigation/SkinAppbarBackground'
+import Discovery from '@/features/search/Discovery'
 import SearchHistory from '@/features/search/SearchHistory'
 import SearchSuggestions from '@/features/search/SearchSuggestions'
 import { useSearchHistory } from '@/features/search/useSearchHistory'
@@ -58,8 +58,10 @@ function SearchPageContent() {
 
 	const [isLoading, setIsLoading] = useState(false)
 	const [searchFocused, setSearchFocused] = useState(false)
+	const [playlistMode, setPlaylistMode] = useState(false)
 
 	const suggestionsVisible =
+		!playlistMode &&
 		searchFocused &&
 		searchQuery.trim().length > 0 &&
 		deferredSearchQuery.trim().length > 0
@@ -108,11 +110,23 @@ function SearchPageContent() {
 	}, [])
 
 	const handleEnter = useCallback(
-		async (query: string) => {
+		async (query: string, forceMusic = false) => {
 			const trimmedQuery = query.trim()
 
 			if (!trimmedQuery) return
 			dismissPanel()
+
+			if (playlistMode && !forceMusic) {
+				addSearchHistory(trimmedQuery)
+				router.push({
+					pathname: '/playlist/remote/search-result/global/[query]',
+					params: { query: trimmedQuery, source: 'playlist' },
+				})
+				setSearchQuery('')
+
+				return
+			}
+
 			setIsLoading(true)
 
 			try {
@@ -129,7 +143,7 @@ function SearchPageContent() {
 
 			setIsLoading(false)
 		},
-		[addSearchHistory, dismissPanel, router],
+		[addSearchHistory, dismissPanel, router, playlistMode],
 	)
 
 	const handleSuggestionPress = useCallback(
@@ -217,7 +231,7 @@ function SearchPageContent() {
 		}
 
 		clearSharedPayloads()
-		void handleEnter(query)
+		void handleEnter(query, true)
 	}, [resolvedSharedPayloads, clearSharedPayloads, handleEnter])
 
 	return (
@@ -236,20 +250,50 @@ function SearchPageContent() {
 					focusable={false}
 				/>
 			)}
-			<View
-				pointerEvents='none'
-				style={[
-					styles.header,
-					// 标题行固定 56dp，与其他 Tab 页标题位置一致。
-					{ paddingTop: insets.top + 8, minHeight: insets.top + 8 + 56 + 16 },
-				]}
-			>
-				<Text
-					variant='headlineSmall'
-					style={[styles.title, { color: headerForegroundColor }]}
-				>
-					搜索
+			<View style={[styles.header, { paddingTop: insets.top + 6 }]}>
+				<Text style={[styles.title, { color: headerForegroundColor }]}>
+					{searchFocused ? '搜索' : '发现'}
 				</Text>
+				<View
+					style={{
+						flexDirection: 'row',
+						backgroundColor: colors.surfaceVariant,
+						borderRadius: 22,
+						padding: 3,
+					}}
+				>
+					{['音乐', '歌单'].map((label, i) => {
+						const selected = playlistMode === (i === 1)
+
+						return (
+							<Pressable
+								accessibilityRole='tab'
+								accessibilityState={{ selected }}
+								key={label}
+								onPress={() => {
+									setPlaylistMode(i === 1)
+									searchBarRef.current?.focus()
+								}}
+								style={{
+									backgroundColor: selected ? colors.surface : 'transparent',
+									borderRadius: 20,
+									paddingVertical: 6,
+									paddingHorizontal: 16,
+								}}
+							>
+								<Text
+									style={{
+										fontSize: 13,
+										fontWeight: selected ? '700' : '400',
+										color: selected ? colors.primary : colors.onSurfaceVariant,
+									}}
+								>
+									{label}
+								</Text>
+							</Pressable>
+						)
+					})}
+				</View>
 			</View>
 			<View
 				pointerEvents='box-none'
@@ -257,7 +301,12 @@ function SearchPageContent() {
 			>
 				<Searchbar
 					ref={searchBarRef}
-					placeholder='关键词 / b23.tv / 视频链接 / av / BV'
+					placeholder={
+						playlistMode
+							? '搜索三大平台的歌单名称'
+							: '搜索歌曲、歌手、BV 号或视频链接'
+					}
+					inputStyle={{ minHeight: 46, fontSize: 14 }}
 					value={searchQuery}
 					onChangeText={setSearchQuery}
 					onSubmitEditing={() => void handleEnter(searchQuery)}
@@ -286,22 +335,23 @@ function SearchPageContent() {
 				) : (
 					<>
 						<YearInReviewBanner screen='home' />
-						{!searchFocused && (
-							<Button
-								mode='contained-tonal'
-								onPress={() => router.push('/music-chart')}
-							>
-								热门歌曲榜
-							</Button>
+						{!searchFocused ? (
+							<Discovery
+								onSearch={() => {
+									setPlaylistMode(true)
+									searchBarRef.current?.focus()
+								}}
+							/>
+						) : (
+							<SearchHistory
+								searchHistory={searchHistory}
+								onHistoryPress={handleHistoryPress}
+								onClearHistory={handleClearHistory}
+								onRemoveHistoryItem={handleRemoveHistoryItem}
+								onDismiss={dismissPanel}
+								panelVisible={suggestionsVisible}
+							/>
 						)}
-						<SearchHistory
-							searchHistory={searchHistory}
-							onHistoryPress={handleHistoryPress}
-							onClearHistory={handleClearHistory}
-							onRemoveHistoryItem={handleRemoveHistoryItem}
-							onDismiss={dismissPanel}
-							panelVisible={suggestionsVisible}
-						/>
 						<View
 							pointerEvents='box-none'
 							style={styles.suggestions}
@@ -328,10 +378,12 @@ const styles = StyleSheet.create({
 		maxWidth: MAX_WIDTH.search,
 		alignSelf: 'center',
 		paddingHorizontal: 16,
-		paddingBottom: 16,
-		justifyContent: 'center',
+		paddingBottom: 12,
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
 	},
-	title: { fontWeight: 'bold' },
+	title: { fontWeight: '800', fontSize: 27, lineHeight: 44 },
 	searchbarContainer: {
 		width: '100%',
 		maxWidth: MAX_WIDTH.search,
@@ -339,7 +391,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 16,
 		paddingBottom: 16,
 	},
-	searchbar: { borderRadius: 9999 },
+	searchbar: { borderRadius: 24, height: 46 },
 	content: {
 		flex: 1,
 		width: '100%',

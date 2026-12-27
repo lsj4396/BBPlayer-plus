@@ -29,9 +29,28 @@ import type {
 	ReorderLocalPlaylistTrackPayload,
 	UpdatePlaylistPayload,
 } from '@/types/services/playlist'
+import { storage } from '@/utils/mmkv-instance'
 
 import type { TrackService } from './trackService'
 import { trackService as trackServiceInstance } from './trackService'
+
+// 保留 B 站 UP 主关联，同时让外部歌曲可以按原平台的演唱者查找。
+function externalArtistKeys(query: string) {
+	const term = query.trim().toLowerCase()
+	const result: string[] = []
+
+	if (!term) return result
+
+	for (const key of storage.getAllKeys()) {
+		if (!key.startsWith('songArtist:')) continue
+		const id = key.slice('songArtist:'.length)
+
+		if (storage.getString(`songArtist:${id}`)?.toLowerCase().includes(term))
+			result.push(id)
+	}
+
+	return result
+}
 
 type PlaylistTrackRow = typeof schema.playlistTracks.$inferSelect & {
 	track: typeof schema.tracks.$inferSelect & {
@@ -242,6 +261,7 @@ export class PlaylistService {
 	}): Promise<PlaylistTrackRow[]> {
 		const trimmed = query?.trim().toLowerCase()
 		const likeQuery = trimmed ? `%${trimmed}%` : undefined
+		const keys = trimmed ? externalArtistKeys(trimmed) : []
 		const parsedCursor = this.parseDynamicCursor(cursor)
 
 		const rows = await this.db.all<DynamicPlaylistTrackSqlRow>(sql`
@@ -286,7 +306,7 @@ export class PlaylistService {
 			LEFT JOIN ${schema.localMetadata} AS lm
 				ON lm.track_id = t.id
 			WHERE
-				${likeQuery === undefined ? sql`1 = 1` : sql`lower(t.title) LIKE ${likeQuery}`}
+				${likeQuery === undefined ? sql`1 = 1` : sql`(lower(t.title) LIKE ${likeQuery} OR lower(a.name) LIKE ${likeQuery} OR ${inArray(sql`t.unique_key`, keys)})`}
 				AND ${
 					parsedCursor === undefined
 						? sql`1 = 1`
@@ -1459,7 +1479,13 @@ export class PlaylistService {
 						schema.artists,
 						eq(schema.tracks.artistId, schema.artists.id),
 					)
-					.where(like(sql`lower(${schema.tracks.title})`, q))
+					.where(
+						or(
+							like(sql`lower(${schema.tracks.title})`, q),
+							like(sql`lower(${schema.artists.name})`, q),
+							inArray(schema.tracks.uniqueKey, externalArtistKeys(query)),
+						),
+					)
 
 				const rows = await traceSpan(
 					this.traceParent,

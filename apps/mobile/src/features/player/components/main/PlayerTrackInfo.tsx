@@ -29,6 +29,7 @@ import {
 	SQUIRCLE_CORNER_SMOOTHING,
 } from '@/theme/dimensions'
 import { getGradientColors } from '@/utils/color'
+import { storage } from '@/utils/mmkv'
 
 export function TrackInfo({
 	onArtistPress,
@@ -105,7 +106,8 @@ export function TrackInfo({
 					const coverSize = Math.max(
 						0,
 						Math.min(
-							coverArea.width - (podcast ? 80 : 120),
+							coverArea.width -
+								(podcast || !enableSpectrumVisualizer ? 64 : 112),
 							coverArea.height - coverPadding,
 							480,
 						),
@@ -157,7 +159,13 @@ export function TrackInfo({
 												: '查看歌词'
 											: '歌曲封面'
 									}
-									style={{ width: coverSize, height: coverSize }}
+									style={{
+										width: coverSize,
+										height: coverSize,
+										borderRadius: coverBorderRadius,
+										elevation: pureWhiteBackground ? 0 : 8,
+										backgroundColor: colors.surface,
+									}}
 									testID='player-cover'
 								>
 									<SquircleView
@@ -250,7 +258,8 @@ export function TrackInfo({
 									style={{ color: colors.onSurfaceVariant }}
 									numberOfLines={1}
 								>
-									{currentTrack.artist.name}
+									{storage.getString(`songArtist:${currentTrack.uniqueKey}`) ||
+										currentTrack.artist.name}
 								</Text>
 							</TouchableRipple>
 						)}

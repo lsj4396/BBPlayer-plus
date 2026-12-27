@@ -1,340 +1,417 @@
-import { Image } from 'expo-image'
-import { useRouter } from 'expo-router'
-import { useMemo, useState } from 'react'
-import { Alert, FlatList, View } from 'react-native'
-import { Appbar, Text, TouchableRipple, useTheme } from 'react-native-paper'
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import { Appbar, Button, Searchbar, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import Button from '@/components/common/Button'
-import QuickActions, { playFromList } from '@/components/common/QuickActions'
-import { useModalStore } from '@/hooks/stores/useModalStore'
-import { useResponsiveLayout } from '@/hooks/ui/useResponsiveLayout'
-import { useTracedQuery } from '@/hooks/utils/useTracedQuery'
-import { loadMusicChart } from '@/lib/services/musicChart'
+import { MAX_WIDTH, useResponsiveLayout } from '@/hooks/ui/useResponsiveLayout'
+import { useTracedInfiniteQuery } from '@/hooks/utils/useTracedQuery'
 import {
-	chartNote,
-	chartSources,
-	type ChartSource,
-	chartStatus,
-	formatChartCount,
-	rankMusic,
-	type ChartSnapshot,
-	type Entry,
-} from '@/lib/utils/musicRank'
-import type { BilibiliTrack } from '@/types/core/media'
-import { storage } from '@/utils/mmkv'
+	loadChartTracks,
+	loadPlaylist,
+	imageUrl,
+	type Provider,
+	type Collection,
+} from '@/lib/services/musicCatalog.mjs'
 
-import PlatformChartList from './PlatformChartList'
+import {
+	platformFor,
+	transport,
+	useCatalog,
+	type CatalogKind,
+} from './catalogQueries'
+import { CatalogStatus, CollectionTile, Cover, PlatformTabs } from './Discovery'
+import { MusicResults } from './PlatformChartList'
 
-function toTrack(v: Entry): BilibiliTrack {
-	const date = new Date(v.pubdate * 1000)
+function Directory({
+	initial,
+	kind,
+}: {
+	initial: Provider
+	kind: CatalogKind
+}) {
+	const [source, setSource] = useState(initial)
 
-	return {
-		source: 'bilibili',
-		id: v.aid,
-		uniqueKey: 'bilibili::' + v.bvid,
-		title: v.title,
-		coverUrl: v.pic,
-		duration: v.duration,
-		createdAt: date,
-		updatedAt: date,
-		artist: {
-			source: 'bilibili',
-			id: v.owner.mid,
-			remoteId: String(v.owner.mid),
-			name: v.owner.name,
-			avatarUrl: v.owner.face,
-			createdAt: date,
-			updatedAt: date,
-		},
-		bilibiliMetadata: {
-			bvid: v.bvid,
-			cid: null,
-			isMultiPage: false,
-			videoIsValid: true,
-		},
-	}
-}
+	const { data, isFetching, isPending, isError, refetch } = useCatalog(
+		source,
+		kind,
+	)
 
-function readCache() {
-	try {
-		// SAFETY: 本机缓存仅由下方查询写入，读取时检查快照结构。
-		const snapshot = JSON.parse(
-			storage.getString('music_chart') ?? 'null',
-		) as ChartSnapshot | null
-
-		return snapshot &&
-			Array.isArray(snapshot.items) &&
-			Number.isFinite(snapshot.updated)
-			? snapshot
-			: undefined
-	} catch {
-		return undefined
-	}
-}
-
-export default function MusicChart() {
-	const router = useRouter()
+	const { width, isTablet, isExpanded } = useResponsiveLayout()
+	const { colors } = useTheme()
 	const insets = useSafeAreaInsets()
+	const router = useRouter()
+	const across = isExpanded ? 6 : isTablet ? 4 : 3
+	const [available, setAvailable] = useState(Math.min(MAX_WIDTH.content, width))
+
+	const size = Math.max(
+		1,
+		Math.floor((available - 32 - (across - 1) * 12) / across),
+	)
+
+	const groups = new Map<string, Collection[]>()
+
+	for (const item of data ?? []) {
+		const name =
+			kind === 'popular'
+				? '播放量从高到低'
+				: item.author || platformFor(source).name + '排行榜'
+
+		const rows = groups.get(name) ?? []
+		rows.push(item)
+		groups.set(name, rows)
+	}
+
+	return (
+		<>
+			<Appbar.Header>
+				<Appbar.BackAction onPress={() => router.back()} />
+				<Appbar.Content title={kind === 'chart' ? '排行榜' : '热门歌单'} />
+				<Appbar.Action
+					icon='refresh'
+					accessibilityLabel='刷新'
+					disabled={isFetching}
+					onPress={() => void refetch()}
+				/>
+			</Appbar.Header>
+			<View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+				<PlatformTabs
+					source={source}
+					onChange={setSource}
+				/>
+			</View>
+			<ScrollView
+				key={source}
+				onLayout={(e) => setAvailable(e.nativeEvent.layout.width)}
+				contentContainerStyle={{
+					paddingHorizontal: 16,
+					paddingBottom: insets.bottom + 108,
+				}}
+			>
+				<CatalogStatus
+					loading={isPending}
+					error={isError && !data}
+					retry={() => void refetch()}
+				/>
+				{isError && data && (
+					<Text style={{ color: colors.onSurfaceVariant }}>
+						刷新失败，正在显示上次的结果
+					</Text>
+				)}
+				{Array.from(groups, ([title, rows]) => (
+					<View key={title}>
+						<Text style={styles.groupTitle}>
+							{title}{' '}
+							<Text style={{ color: colors.onSurfaceVariant, fontSize: 13 }}>
+								{' '}
+								· {rows.length}
+							</Text>
+						</Text>
+						<View style={styles.grid}>
+							{rows.map((item) => (
+								<CollectionTile
+									key={item.id}
+									source={source}
+									item={item}
+									kind={kind}
+									width={size}
+								/>
+							))}
+						</View>
+					</View>
+				))}
+			</ScrollView>
+		</>
+	)
+}
+
+function CollectionDetail({
+	id,
+	title,
+	source,
+	kind,
+	author,
+	cover,
+	date,
+}: {
+	id: string
+	title: string
+	source: Provider
+	kind: CatalogKind
+	author?: string
+	cover?: string
+	date?: string
+}) {
+	const [text, setText] = useState('')
+	const query = useDeferredValue(text.trim().toLowerCase())
+	const router = useRouter()
+	const focused = useIsFocused()
 	const { colors } = useTheme()
 	const { isCompact } = useResponsiveLayout()
-	const [source, setSource] = useState<ChartSource>('bilibili')
-	const [days, setDays] = useState<7 | 30>(7)
+	const chart = kind === 'chart'
 
-	const open = useModalStore((s) => s.open)
-
-	const { data, isFetching, refetch, error } = useTracedQuery({
-		queryKey: ['bilibili', 'music-chart'],
-		enabled: source === 'bilibili',
-		span: { name: 'bilibili.music.chart' },
-		initialData: readCache,
-		initialDataUpdatedAt: () => readCache()?.updated ?? 0,
-		staleTime: (query) => (query.state.data?.stale ? 0 : 900000),
+	const {
+		data,
+		hasNextPage,
+		fetchNextPage,
+		isFetching,
+		isFetchingNextPage,
+		refetch,
+		isError,
+		isFetchNextPageError,
+	} = useTracedInfiniteQuery({
+		queryKey: ['discovery', 'detail', kind, source, id],
+		span: { name: 'music.collection' },
+		initialPageParam: 1,
+		staleTime: 900000,
 		retry: false,
-		queryFn: async ({ signal }) => {
-			const snapshot = await loadMusicChart(readCache(), true, signal)
+		queryFn: async ({ pageParam, signal }) => {
+			const load = kind === 'chart' ? loadChartTracks : loadPlaylist
 
-			if (!snapshot.stale) storage.set('music_chart', JSON.stringify(snapshot))
+			return load(transport(signal), source, id, pageParam)
+		},
+		getNextPageParam: (last, pages) => {
+			if (!last.more || !last.items.length) return undefined
 
-			return snapshot
+			if (pages.length > 1 && pages[0].items[0]?.key === last.items[0]?.key)
+				return undefined
+
+			if (pages[0].date && last.date && pages[0].date !== last.date)
+				return undefined
+
+			return pages.length + 1
 		},
 	})
 
-	const ranked = useMemo(() => rankMusic(data?.items ?? [], days), [data, days])
+	const songs = useMemo(() => {
+		const seen = new Set<string>()
+
+		const items =
+			data?.pages
+				.filter(
+					(p) =>
+						!p.date || !data.pages[0].date || p.date === data.pages[0].date,
+				)
+				.flatMap((p) => p.items) ?? []
+
+		return items
+			.filter((item) => {
+				if (seen.has(item.key)) return false
+				seen.add(item.key)
+
+				return true
+			})
+			.map((item, i) => ({ ...item, rank: i + 1 }))
+	}, [data])
+
+	const visible = useMemo(() => {
+		if (!query) return songs
+		const terms = query.split(/\s+/)
+
+		return songs.filter((song) => {
+			const haystack = [song.title, ...song.artists, song.album]
+				.join(' ')
+				.toLowerCase()
+
+			return terms.every((t) => haystack.includes(t))
+		})
+	}, [songs, query])
+
+	useEffect(() => {
+		if (focused && query && hasNextPage && !isFetching && !isError)
+			void fetchNextPage()
+	}, [focused, query, hasNextPage, isFetching, isError, fetchNextPage, data])
+	const total = data?.pages[0]?.total ?? 0
+
+	const retry = () =>
+		isFetchNextPageError ? void fetchNextPage() : void refetch()
+
+	return (
+		<>
+			<Appbar.Header style={{ height: 48 }}>
+				<Appbar.BackAction onPress={() => router.back()} />
+				<Appbar.Content
+					title={platformFor(source).name + (chart ? ' · 排行榜' : ' · 歌单')}
+					titleStyle={{ fontSize: 16 }}
+				/>
+				<Appbar.Action
+					icon='refresh'
+					disabled={isFetching}
+					accessibilityLabel='刷新歌曲'
+					onPress={() => void refetch()}
+				/>
+			</Appbar.Header>
+			<View style={styles.detail}>
+				{!isCompact && !text && (
+					<View
+						style={[styles.intro, { backgroundColor: colors.elevation.level1 }]}
+					>
+						<Cover
+							item={{
+								id,
+								title,
+								cover: imageUrl(cover),
+								author: author ?? '',
+								count: total,
+								views: 0,
+							}}
+							size={76}
+						/>
+						<View style={{ flex: 1 }}>
+							<Text
+								style={styles.name}
+								numberOfLines={2}
+							>
+								{title}
+							</Text>
+							<Text
+								numberOfLines={1}
+								variant='bodySmall'
+								style={{ color: colors.onSurfaceVariant, marginTop: 6 }}
+							>
+								{[author, date, total > 0 && total + ' 首']
+									.filter(Boolean)
+									.join(' · ')}
+							</Text>
+						</View>
+					</View>
+				)}
+				{(isCompact || !!text) && (
+					<Text
+						numberOfLines={1}
+						style={styles.name}
+					>
+						{title}
+					</Text>
+				)}
+				<Searchbar
+					testID='online-playlist-search'
+					placeholder={chart ? '榜单内搜索歌曲、歌手' : '歌单内搜索歌曲、歌手'}
+					value={text}
+					onChangeText={setText}
+					style={{
+						height: 42,
+						borderRadius: 22,
+						backgroundColor: colors.surfaceVariant,
+					}}
+					inputStyle={{ minHeight: 42, fontSize: 14 }}
+				/>
+				<View style={styles.summary}>
+					<Text
+						variant='bodySmall'
+						style={{ flex: 1, color: colors.onSurfaceVariant }}
+					>
+						{query
+							? '匹配 ' + visible.length + ' 首'
+							: songs.length + ' 首 · 长按选版本'}
+						{isFetching
+							? ' · 加载中…'
+							: total > songs.length
+								? ' · 已载入 ' + songs.length + '/' + total
+								: ''}
+					</Text>
+					{isError && (
+						<Button
+							compact
+							onPress={retry}
+						>
+							重试
+						</Button>
+					)}
+				</View>
+			</View>
+			<MusicResults
+				items={visible}
+				isFetching={isFetching && !isFetchingNextPage}
+				refresh={() => void refetch()}
+				collection
+				empty={
+					isFetching
+						? '正在查找歌曲…'
+						: isError
+							? '加载失败，请重试'
+							: query
+								? '未找到匹配的歌曲'
+								: '暂无可用歌曲'
+				}
+				footer={
+					hasNextPage ? (
+						<Button
+							loading={isFetchingNextPage}
+							disabled={isFetching}
+							onPress={() => void fetchNextPage()}
+						>
+							{isFetchNextPageError ? '重试' : '加载更多'}
+						</Button>
+					) : undefined
+				}
+			/>
+		</>
+	)
+}
+
+export default function MusicChart() {
+	const { colors } = useTheme()
+
+	const params = useLocalSearchParams<{
+		id?: string
+		title?: string
+		source?: string
+		kind?: string
+		date?: string
+		cover?: string
+		author?: string
+	}>()
+
+	const source = platformFor(params.source).id
+	const kind = params.kind === 'popular' ? 'popular' : 'chart'
 
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.background }}>
-			<Appbar.Header>
-				<Appbar.BackAction onPress={() => router.back()} />
-				<Appbar.Content title='热门歌曲榜' />
-				<Appbar.Action
-					icon='information-outline'
-					accessibilityLabel='排序说明'
-					onPress={() =>
-						Alert.alert(
-							'榜单说明',
-							source === 'bilibili'
-								? chartNote
-								: '按平台热榜原顺序展示前 100 首。点歌时从 B 站匹配音源，长按可手动选版本。',
-						)
-					}
-				/>
-				{source === 'bilibili' && (
-					<Appbar.Action
-						accessibilityLabel='刷新榜单'
-						icon='refresh'
-						disabled={isFetching}
-						onPress={() => void refetch()}
+			<View style={styles.content}>
+				{params.id ? (
+					<CollectionDetail
+						id={params.id}
+						title={params.title || '歌曲列表'}
+						source={source}
+						kind={kind}
+						author={params.author}
+						date={params.date}
+						cover={params.cover}
+					/>
+				) : (
+					<Directory
+						initial={source}
+						kind={kind}
 					/>
 				)}
-			</Appbar.Header>
-			<View
-				style={{
-					flexDirection: 'row',
-					paddingHorizontal: 10,
-					justifyContent: 'space-around',
-					marginBottom: 6,
-				}}
-			>
-				{chartSources.map((s) => (
-					<TouchableRipple
-						key={s.id}
-						accessibilityRole='tab'
-						accessibilityState={{ selected: source === s.id }}
-						onPress={() => setSource(s.id)}
-					>
-						<View
-							style={{
-								paddingVertical: 8,
-								paddingHorizontal: 4,
-								borderBottomWidth: 2,
-								borderBottomColor:
-									source === s.id ? colors.primary : 'transparent',
-							}}
-						>
-							<Text
-								variant={isCompact ? 'labelMedium' : 'labelLarge'}
-								style={{
-									color:
-										source === s.id ? colors.primary : colors.onSurfaceVariant,
-								}}
-							>
-								{s.name}
-							</Text>
-						</View>
-					</TouchableRipple>
-				))}
 			</View>
-			{source !== 'bilibili' ? (
-				<PlatformChartList
-					key={source}
-					source={source}
-				/>
-			) : (
-				<>
-					<View
-						style={{
-							paddingHorizontal: 12,
-							paddingBottom: 6,
-							gap: 6,
-							flexDirection: 'row',
-							flexWrap: 'wrap',
-							alignItems: 'center',
-						}}
-					>
-						{([7, 30] as const).map((d) => (
-							<Button
-								key={d}
-								mode={days === d ? 'contained' : 'contained-tonal'}
-								onPress={() => setDays(d)}
-							>
-								近 {d} 天
-							</Button>
-						))}
-						{data && (
-							<Text
-								variant='bodySmall'
-								style={{ marginLeft: 'auto', color: colors.onSurfaceVariant }}
-							>
-								{chartStatus(data)}
-							</Text>
-						)}
-					</View>
-					<FlatList
-						key={days}
-						data={ranked}
-						keyExtractor={(item) => item.bvid}
-						refreshing={isFetching}
-						onRefresh={() => void refetch()}
-						contentContainerStyle={{
-							paddingHorizontal: 10,
-							paddingBottom: insets.bottom + 105,
-						}}
-						ListEmptyComponent={
-							<Text>
-								{isFetching
-									? '正在获取榜单…'
-									: error
-										? '榜单加载失败，请下拉重试'
-										: days === 7
-											? '近 7 天暂无歌曲，试试近 30 天。'
-											: '近 30 天暂无歌曲。'}
-							</Text>
-						}
-						renderItem={({ item, index }) => {
-							const track = toTrack(item)
-
-							return (
-								<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-									<TouchableRipple
-										style={{ flex: 1 }}
-										onPress={() =>
-											void playFromList(ranked.map(toTrack), track)
-										}
-										accessibilityLabel={
-											'播放 ' +
-											item.title +
-											'，' +
-											item.owner.name +
-											'，' +
-											formatChartCount(item.stat?.view) +
-											' 播放，' +
-											formatChartCount(item.stat?.favorite) +
-											' 收藏，综合分 ' +
-											item.score.toFixed(1)
-										}
-									>
-										<View
-											style={{
-												flexDirection: 'row',
-												alignItems: 'center',
-												gap: 7,
-												paddingVertical: 6,
-												minHeight: 54,
-											}}
-										>
-											<Text
-												variant='labelMedium'
-												style={{
-													width: 24,
-													textAlign: 'center',
-													fontVariant: ['tabular-nums'],
-													color:
-														index < 3
-															? colors.primary
-															: colors.onSurfaceVariant,
-												}}
-											>
-												{String(index + 1).padStart(2, '0')}
-											</Text>
-											<Image
-												source={{ uri: item.pic }}
-												style={{ width: 40, height: 40, borderRadius: 6 }}
-											/>
-											<View style={{ flex: 1 }}>
-												<Text
-													variant='titleSmall'
-													numberOfLines={1}
-												>
-													{item.title}
-												</Text>
-												<View
-													style={{
-														flexDirection: 'row',
-														alignItems: 'center',
-														gap: 4,
-													}}
-												>
-													<Text
-														variant='bodySmall'
-														numberOfLines={1}
-														style={{
-															flexShrink: 1,
-															color: colors.onSurfaceVariant,
-														}}
-													>
-														{item.owner.name}
-													</Text>
-													<Text
-														variant='bodySmall'
-														numberOfLines={1}
-														style={{
-															color: colors.onSurfaceVariant,
-															maxWidth: '82%',
-														}}
-													>
-														{formatChartCount(item.stat?.view)} 播放
-														{!isCompact &&
-															' · ' +
-																formatChartCount(item.stat?.favorite) +
-																' 收藏'}
-													</Text>
-												</View>
-											</View>
-											<Text
-												variant='labelLarge'
-												style={{
-													color: colors.primary,
-													fontVariant: ['tabular-nums'],
-												}}
-												accessibilityLabel={'综合分 ' + item.score.toFixed(1)}
-											>
-												{item.score.toFixed(1)}
-											</Text>
-										</View>
-									</TouchableRipple>
-									<QuickActions track={track} />
-									<Appbar.Action
-										icon='playlist-plus'
-										accessibilityLabel='加入歌单'
-										onPress={() => open('UpdateTrackLocalPlaylists', { track })}
-									/>
-								</View>
-							)
-						}}
-					/>
-				</>
-			)}
 		</View>
 	)
 }
+
+const styles = StyleSheet.create({
+	content: {
+		flex: 1,
+		width: '100%',
+		maxWidth: MAX_WIDTH.content,
+		alignSelf: 'center',
+	},
+	grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 17 },
+	groupTitle: {
+		fontWeight: '700',
+		fontSize: 18,
+		marginTop: 14,
+		marginBottom: 12,
+	},
+	detail: { paddingHorizontal: 16, gap: 8 },
+	intro: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 14,
+		padding: 12,
+		borderRadius: 18,
+	},
+	name: { fontWeight: '700', fontSize: 18, lineHeight: 24 },
+	summary: { flexDirection: 'row', alignItems: 'center', minHeight: 22 },
+})

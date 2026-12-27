@@ -15,14 +15,18 @@ import {
 	PlaylistTrackListSkeleton,
 	TrackListItemSkeletonGroup,
 } from '@/features/playlist/skeletons/PlaylistSkeleton'
-import { MusicSearch, SourceBar } from '@/features/search/MusicSearch'
+import {
+	MusicSearch,
+	SourceBar,
+	type ResultSource,
+} from '@/features/search/MusicSearch'
+import { PlaylistResults } from '@/features/search/PlaylistResults'
 import { useSearchHistory } from '@/features/search/useSearchHistory'
 import { useSearchResults } from '@/hooks/queries/bilibili/search'
 import { useScreenTransitionReady } from '@/hooks/router/useScreenTransitionReady'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useDoubleTapScrollToTop } from '@/hooks/ui/useDoubleTapScrollToTop'
 import { MAX_WIDTH } from '@/hooks/ui/useResponsiveLayout'
-import type { MusicSource } from '@/lib/services/musicSearch'
 import type { BilibiliSearchVideo } from '@/types/apis/bilibili'
 import type { BilibiliTrack, Track } from '@/types/core/media'
 import { toastAndLogError } from '@/utils/error-handling'
@@ -69,8 +73,8 @@ export default function SearchResultsPage() {
 		source?: string
 	}>()
 
-	const [source, setSource] = useState<MusicSource>(
-		initial === 'up' ? 'up' : 'all',
+	const [source, setSource] = useState<ResultSource>(
+		initial === 'playlist' ? 'playlist' : initial === 'up' ? 'up' : 'all',
 	)
 
 	const [revision, refresh] = useState(0)
@@ -133,6 +137,16 @@ export default function SearchResultsPage() {
 			}
 
 			try {
+				if (source === 'playlist') {
+					addSearchHistory(trimmed)
+					router.replace({
+						pathname: '/playlist/remote/search-result/global/[query]',
+						params: { query: trimmed, source },
+					})
+
+					return
+				}
+
 				const strategy = await matchSearchStrategies(trimmed)
 
 				if (submitId !== latestSubmitIdRef.current) return
@@ -179,16 +193,19 @@ export default function SearchResultsPage() {
 
 	return (
 		<View style={[styles.container, { backgroundColor: colors.background }]}>
-			<Appbar.Header elevated>
+			<Appbar.Header style={{ height: 48 }}>
+				{!selectMode && <Appbar.BackAction onPress={() => router.back()} />}
 				<Appbar.Content
 					title={
 						selectMode
 							? `已选择\u2009${selected.size}\u2009首`
-							: `搜索结果\u2009-\u2009${query}`
+							: source === 'playlist'
+								? '歌单搜索'
+								: '搜索结果'
 					}
 					onPress={handleDoubleTap}
 				/>
-				{selectMode ? (
+				{selectMode && (
 					<>
 						<Appbar.Action
 							testID='remote-playlist-batch-add'
@@ -213,8 +230,6 @@ export default function SearchResultsPage() {
 							}}
 						/>
 					</>
-				) : (
-					<Appbar.BackAction onPress={() => router.back()} />
 				)}
 			</Appbar.Header>
 
@@ -231,7 +246,12 @@ export default function SearchResultsPage() {
 						onChange={setSource}
 					/>
 				)}
-				{source !== 'bilibili' ? (
+				{source === 'playlist' ? (
+					<PlaylistResults
+						key={query + revision}
+						query={query}
+					/>
+				) : source !== 'bilibili' ? (
 					<MusicSearch
 						key={source + query + revision}
 						source={source}

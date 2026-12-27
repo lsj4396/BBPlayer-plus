@@ -32,11 +32,13 @@ Android 应用 ID 与 `apps/mobile/app.config.ts` 一致：production 为
 `com.roitium.bbplayer.dev`。iOS 当前固定为 `com.roitium.bbplayer`，可通过
 `E2E_IOS_APP_ID` 覆盖。环境变量需由 shell 提供，不会自动加载 `.env`。
 
+本分支签名 APK 的应用 ID 为 `com.lsj4396.mybbplayer`。在 PowerShell 中，设置 `$env:E2E_ANDROID_APP_ID = "com.lsj4396.mybbplayer"` 和 `$env:E2E_ANDROID_DEVICE = "emulator-5594"`，设备序列号以 `adb devices` 为准。
+
 未指定设备时，框架自动选择可用设备；建议指定专用模拟器，避免选中其他设备。
 
 ## 冒烟测试
 
-`smoke.e2e.ts` 检查启动、首次引导的游客入口、搜索页，以及「我的」标签页的设置入口。
+`smoke.e2e.ts` 检查启动、首次引导的游客入口、发现页搜索栏、「我喜欢」和「我的」标签页的设置入口。另有标记为 `online` 的场景，需要网络，依次切换三家平台的排行榜，打开网易云榜单并验证无匹配结果的提示。
 重复运行时会跳过已完成的引导，不调用 `app.clearState()`，不清除歌单或退出登录。
 测试不依赖 Bilibili 返回结果，也不需要 AI 密钥。
 

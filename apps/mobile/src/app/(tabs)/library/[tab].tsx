@@ -1,8 +1,8 @@
 import Icon from '@react-native-vector-icons/material-design-icons'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState, useTransition } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Text, useTheme } from 'react-native-paper'
+import { Button, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SceneMap, TabBar, TabView } from 'react-native-tab-view'
 
@@ -25,7 +25,7 @@ const renderScene = SceneMap({
 })
 
 const routes = [
-	{ key: 'local', title: '播放列表', testID: 'library-tab-local' },
+	{ key: 'local', title: '歌单', testID: 'library-tab-local' },
 	{ key: 'favorite', title: '收藏夹' },
 	{ key: 'collection', title: '合集' },
 	{ key: 'multiPage', title: '分 p' },
@@ -39,7 +39,8 @@ export enum Tabs {
 }
 
 function LibraryContent() {
-	const [index, setIndex] = useState(Tabs.Local)
+	const router = useRouter()
+	const [index, setIndex] = useState<number>(Tabs.Local)
 	const [_, startTransition] = useTransition()
 	const insets = useSafeAreaInsets()
 	const { width, fontScale } = useResponsiveLayout()
@@ -81,6 +82,27 @@ function LibraryContent() {
 					>
 						音乐库
 					</Text>
+					<View style={{ flexDirection: 'row', gap: 6 }}>
+						<Button
+							compact
+							mode='contained-tonal'
+							onPress={() => router.push('/music-chart')}
+						>
+							排行榜
+						</Button>
+						<Button
+							compact
+							mode='contained-tonal'
+							onPress={() =>
+								router.push({
+									pathname: '/music-chart',
+									params: { kind: 'popular' },
+								})
+							}
+						>
+							热门歌单
+						</Button>
+					</View>
 				</View>
 				<View style={styles.banner}>
 					<YearInReviewBanner screen='library' />

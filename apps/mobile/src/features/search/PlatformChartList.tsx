@@ -1,4 +1,6 @@
 import { Image } from 'expo-image'
+import { useIsFocused } from 'expo-router'
+import type { ReactElement } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { FlatList, Modal, View } from 'react-native'
 import { Appbar, Text, TouchableRipple, useTheme } from 'react-native-paper'
@@ -11,40 +13,16 @@ import QuickActions, {
 	type QuickAction,
 } from '@/components/common/QuickActions'
 import { useModalStore } from '@/hooks/stores/useModalStore'
-import { useTracedQuery } from '@/hooks/utils/useTracedQuery'
+import { syncFacade } from '@/lib/facades/syncBilibiliPlaylist'
 import { searchNames, type SearchSong } from '@/lib/services/musicSearch'
-import {
-	chartCandidates,
-	loadPlatformChart,
-} from '@/lib/services/platformCharts'
-import {
-	platformStatus,
-	type ChartSong,
-	type PlatformSource,
-	type PlatformChart,
-} from '@/lib/utils/musicRank'
+import { chartCandidates } from '@/lib/services/platformCharts'
+import type { ChartSong } from '@/lib/utils/musicRank'
 import type { BilibiliSearchVideo } from '@/types/apis/bilibili'
 import type { BilibiliTrack } from '@/types/core/media'
 import { storage } from '@/utils/mmkv'
+import { addToQueue } from '@/utils/player'
 import { parseDurationString } from '@/utils/time'
 import toast from '@/utils/toast'
-
-function readPlatform(source: PlatformSource) {
-	try {
-		// SAFETY: 缓存只存放指定来源的标准化榜单，不含播放链接。
-		const data = JSON.parse(
-			storage.getString(`chart:${source}`) ?? 'null',
-		) as PlatformChart | null
-
-		return data?.source === source &&
-			Array.isArray(data.items) &&
-			Number.isFinite(data.updated)
-			? data
-			: undefined
-	} catch {
-		return undefined
-	}
-}
 
 function matchedTrack(song: ChartSong, v: BilibiliSearchVideo): BilibiliTrack {
 	const date = new Date(v.senddate * 1000)
@@ -85,75 +63,19 @@ interface Picker {
 	action: Intent
 }
 
-export default function PlatformChartList({
-	source,
-}: {
-	source: PlatformSource
-}) {
-	const { colors } = useTheme()
-
-	const { data, isFetching, refetch, error } = useTracedQuery({
-		queryKey: ['platform-chart', source],
-		span: { name: 'platform.chart' },
-		retry: false,
-		initialData: () => readPlatform(source),
-		initialDataUpdatedAt: () => readPlatform(source)?.updated ?? 0,
-		staleTime: (query) => (query.state.data?.stale ? 0 : 900000),
-		queryFn: async ({ signal }) => {
-			const result = await loadPlatformChart(
-				source,
-				readPlatform(source),
-				true,
-				signal,
-			)
-
-			if (!result.stale) storage.set(`chart:${source}`, JSON.stringify(result))
-
-			return result
-		},
-	})
-
-	return (
-		<>
-			<View
-				style={{
-					paddingHorizontal: 14,
-					flexDirection: 'row',
-					alignItems: 'center',
-				}}
-			>
-				<Text
-					variant='bodySmall'
-					style={{ flex: 1, color: colors.onSurfaceVariant }}
-				>
-					{data ? platformStatus(data) : '点击歌曲匹配 B 站音源'}
-				</Text>
-				<Appbar.Action
-					icon='refresh'
-					accessibilityLabel='刷新榜单'
-					disabled={isFetching}
-					onPress={() => void refetch()}
-				/>
-			</View>
-			<MusicResults
-				items={data?.items ?? []}
-				isFetching={isFetching}
-				refresh={() => void refetch()}
-				empty={error ? '平台榜单暂不可用，请下拉重试' : '正在读取榜单…'}
-			/>
-		</>
-	)
-}
-
 export function MusicResults({
 	items,
 	isFetching,
 	refresh,
+	collection = false,
+	footer,
 	empty = '没有找到匹配的歌曲',
 }: {
 	items: ResultRow[]
 	isFetching: boolean
 	refresh: () => void
+	collection?: boolean
+	footer?: ReactElement
 	empty?: string
 }) {
 	const { colors } = useTheme()
@@ -164,7 +86,24 @@ export function MusicResults({
 	const [pending, setPending] = useState<number>()
 	const request = useRef<AbortController | null>(null)
 	const versions = useRef(new Map<string, BilibiliSearchVideo>())
-	useEffect(() => () => request.current?.abort(), [])
+	const focused = useIsFocused()
+	const [progress, setProgress] = useState('')
+
+	const stop = () => {
+		request.current?.abort()
+		setProgress('')
+		setPending(undefined)
+		setPicker(undefined)
+	}
+
+	useEffect(() => {
+		if (!focused) stop()
+
+		return () => request.current?.abort()
+	}, [focused])
+	useEffect(() => {
+		stop()
+	}, [items])
 
 	const [, setRevision] = useState(0)
 
@@ -201,7 +140,7 @@ export function MusicResults({
 	}
 
 	const match = async (song: ResultRow, action: Intent) => {
-		request.current?.abort()
+		stop()
 		const controller = new AbortController()
 		request.current = controller
 		const cached = version(song)
@@ -229,9 +168,104 @@ export function MusicResults({
 		}
 	}
 
+	// 原生队列只接收已匹配的 B 站曲目。按当前筛选顺序逐首匹配，取消后不再追加。
+	const batch = async (play: boolean) => {
+		stop()
+		const controller = new AbortController()
+		request.current = controller
+		const seen = new Set<string>()
+		let added = 0
+
+		try {
+			for (const [i, song] of items.entries()) {
+				if (controller.signal.aborted) return
+				setProgress('正在匹配 ' + (i + 1) + ' / ' + items.length)
+				let video = version(song)
+
+				if (!video) {
+					try {
+						const choices = await chartCandidates(song, controller.signal)
+
+						if (choices[0]?.score > 0) video = choices[0].video
+					} catch {
+						if (controller.signal.aborted) return
+					}
+				}
+
+				if (!video || controller.signal.aborted || seen.has(video.bvid))
+					continue
+				seen.add(video.bvid)
+				versions.current.set(JSON.stringify(song), video)
+				const track = matchedTrack(song, video)
+				storage.set(`songArtist:${track.uniqueKey}`, song.artists.join(' / '))
+				const saved = await syncFacade.addTrackToLocal(track)
+
+				if (controller.signal.aborted) return
+
+				if (saved.isErr()) continue
+				const first = play && added === 0
+
+				const ok = await addToQueue({
+					tracks: [track],
+					clearQueue: first,
+					playNow: first,
+					playNext: false,
+				})
+
+				if (!ok) break
+				added++
+			}
+
+			if (!controller.signal.aborted)
+				toast.show(
+					'已加入 ' + added + ' 首，跳过 ' + (items.length - added) + ' 首',
+				)
+		} finally {
+			if (!controller.signal.aborted) setProgress('')
+		}
+	}
+
 	return (
 		<>
+			{collection && items.length > 0 && (
+				<View
+					style={{
+						flexDirection: 'row',
+						alignItems: 'center',
+						paddingHorizontal: 16,
+						gap: 10,
+						paddingVertical: 5,
+					}}
+				>
+					{progress ? (
+						<>
+							<Text style={{ flex: 1 }}>{progress}</Text>
+							<Button onPress={stop}>停止</Button>
+						</>
+					) : (
+						<>
+							<Button
+								mode='contained'
+								icon='play'
+								onPress={() => void batch(true)}
+							>
+								播放列表
+							</Button>
+							<Button
+								mode='contained-tonal'
+								icon='playlist-plus'
+								onPress={() => void batch(false)}
+							>
+								加入队列
+							</Button>
+						</>
+					)}
+				</View>
+			)}
 			<FlatList
+				style={{ flex: 1 }}
+				keyboardShouldPersistTaps='handled'
+				ListFooterComponent={footer}
 				data={items}
 				keyExtractor={(song) => String(song.rank)}
 				refreshing={isFetching}
@@ -240,10 +274,21 @@ export function MusicResults({
 					paddingHorizontal: 10,
 					paddingBottom: insets.bottom + 105,
 				}}
-				ListEmptyComponent={<Text>{empty}</Text>}
+				ListEmptyComponent={
+					<Text
+						style={{
+							textAlign: 'center',
+							marginTop: 26,
+							color: colors.onSurfaceVariant,
+						}}
+					>
+						{empty}
+					</Text>
+				}
 				renderItem={({ item }) => (
 					<View style={{ flexDirection: 'row', alignItems: 'center' }}>
 						<TouchableRipple
+							testID={'catalog-song-' + item.rank}
 							style={{ flex: 1 }}
 							onPress={() => void match(item, 'play')}
 							onLongPress={() => void match(item, 'choose')}
@@ -251,7 +296,7 @@ export function MusicResults({
 						>
 							<View
 								style={{
-									minHeight: 54,
+									minHeight: 64,
 									flexDirection: 'row',
 									alignItems: 'center',
 									gap: 7,
@@ -272,8 +317,8 @@ export function MusicResults({
 								<Image
 									source={item.coverUrl}
 									style={{
-										width: 40,
-										height: 40,
+										width: 44,
+										height: 44,
 										borderRadius: 6,
 										backgroundColor: colors.surfaceVariant,
 									}}

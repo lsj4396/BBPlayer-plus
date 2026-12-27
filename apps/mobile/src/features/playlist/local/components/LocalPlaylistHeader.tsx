@@ -31,7 +31,10 @@ import { getInternalPlayUri } from '@/utils/player'
 import { formatDurationToText, formatRelativeTime } from '@/utils/time'
 import toast from '@/utils/toast'
 
+import { LikedCover } from './LikedCover'
+
 interface PlaylistHeaderProps {
+	likedTab?: boolean
 	playlist: Playlist & { validTrackCount: number }
 	totalDuration?: number
 	onClickPlayAll: () => void
@@ -99,6 +102,7 @@ function buildSubtitlePieces(
  * 播放列表头部组件。
  */
 export const PlaylistHeader = memo(function PlaylistHeader({
+	likedTab,
 	playlist,
 	totalDuration,
 	onClickPlayAll,
@@ -190,12 +194,16 @@ export const PlaylistHeader = memo(function PlaylistHeader({
 					sidebar && styles.sidebarHeaderContainer,
 				]}
 			>
-				<CoverWithPlaceHolder
-					id={playlist.id}
-					cover={coverRef ?? playlist.coverUrl}
-					title={playlist.title}
-					size={coverSize}
-				/>
+				{likedTab ? (
+					<LikedCover size={coverSize} />
+				) : (
+					<CoverWithPlaceHolder
+						id={playlist.id}
+						cover={coverRef ?? playlist.coverUrl}
+						title={playlist.title}
+						size={coverSize}
+					/>
+				)}
 
 				<View
 					style={[

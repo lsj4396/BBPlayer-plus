@@ -198,6 +198,24 @@ const deletePlaylistDialogPrompt = (
 export default function LocalPlaylistPage() {
 	const isListReady = useScreenTransitionReady()
 	const { id } = useLocalSearchParams<{ id: string }>()
+
+	return (
+		<LocalPlaylistScreen
+			id={id}
+			isListReady={isListReady}
+		/>
+	)
+}
+
+export function LocalPlaylistScreen({
+	id,
+	isListReady = true,
+	likedTab = false,
+}: {
+	id: string
+	isListReady?: boolean
+	likedTab?: boolean
+}) {
 	const router = useRouter()
 
 	const {
@@ -223,12 +241,12 @@ export default function LocalPlaylistPage() {
 		playlistMetadata === null
 
 	useEffect(() => {
-		if (!isPlaylistNotFound) return
+		if (!isPlaylistNotFound || likedTab) return
 		toast.error('播放列表不存在或已被删除')
 
 		if (router.canGoBack()) router.back()
 		else router.replace('/(tabs)')
-	}, [isPlaylistNotFound, router])
+	}, [isPlaylistNotFound, likedTab, router])
 
 	if (typeof id !== 'string') return null
 
@@ -244,6 +262,7 @@ export default function LocalPlaylistPage() {
 	return (
 		<LocalPlaylistContent
 			id={id}
+			likedTab={likedTab}
 			playlistData={playlistData}
 			fetchNextPagePlaylistData={fetchNextPagePlaylistData}
 			hasNextPagePlaylistData={hasNextPagePlaylistData}
@@ -255,6 +274,7 @@ export default function LocalPlaylistPage() {
 
 function LocalPlaylistContent({
 	id,
+	likedTab,
 	playlistData,
 	fetchNextPagePlaylistData,
 	hasNextPagePlaylistData,
@@ -262,6 +282,7 @@ function LocalPlaylistContent({
 	playlistMetadata,
 }: {
 	id: string
+	likedTab: boolean
 	playlistData: PlaylistContentsData
 	fetchNextPagePlaylistData: ReturnType<
 		typeof usePlaylistContentsInfinite
@@ -948,7 +969,11 @@ function LocalPlaylistContent({
 					toast.error('共享者已删除该歌单，已为你移除本地副本')
 					deletePlaylist(
 						{ playlistId: Number(id) },
-						{ onSuccess: () => router.back() },
+						{
+							onSuccess: () => {
+								if (!likedTab) router.back()
+							},
+						},
 					)
 				},
 			},
@@ -960,6 +985,7 @@ function LocalPlaylistContent({
 		playlistMetadata?.shareRole,
 		bbplayerToken,
 		handledRemoteDeletionRef,
+		likedTab,
 		deletePlaylist,
 		router,
 		pullSharedPlaylist,
@@ -1208,7 +1234,7 @@ function LocalPlaylistContent({
 			})
 		}
 
-		if (!isSharedSubscriber) {
+		if (!isSharedSubscriber && !likedTab) {
 			menu.add({
 				title: '编辑播放列表信息',
 				image: EDIT_ICON,
@@ -1285,6 +1311,7 @@ function LocalPlaylistContent({
 			})
 		}
 
+		if (likedTab) return
 		menu.add({
 			title: playlistMetadata.isPinned ? '取消置顶' : '置顶',
 			image: playlistMetadata.isPinned ? UNPIN_ICON : PIN_ICON,
@@ -1315,6 +1342,7 @@ function LocalPlaylistContent({
 
 	const playlistHeader = (
 		<PlaylistHeader
+			likedTab={likedTab}
 			coverRef={coverRef}
 			playlist={playlistMetadata}
 			totalDuration={playlistMetadata.totalDuration}
@@ -1355,7 +1383,15 @@ function LocalPlaylistContent({
 				elevated
 				style={{ backgroundColor: 'transparent' }}
 			>
-				<Appbar.BackAction onPress={() => router.back()} />
+				{!likedTab ? (
+					<Appbar.BackAction onPress={() => router.back()} />
+				) : selectMode ? (
+					<Appbar.Action
+						icon='close'
+						accessibilityLabel='退出多选'
+						onPress={exitSelectMode}
+					/>
+				) : null}
 				<Appbar.Content
 					title={
 						selectMode
@@ -1440,7 +1476,7 @@ function LocalPlaylistContent({
 				style={[styles.searchbarContainer, searchbarAnimatedStyle]}
 			>
 				<SearchBar
-					placeholder='搜索歌曲'
+					placeholder='搜索歌单内的歌曲或歌手'
 					onChangeText={setSearchQuery}
 					value={searchQuery}
 				/>

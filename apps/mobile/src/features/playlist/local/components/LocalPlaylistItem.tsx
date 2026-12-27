@@ -18,6 +18,7 @@ import {
 } from '@/theme/dimensions'
 import type { Playlist, Track } from '@/types/core/media'
 import { resolveTrackCover } from '@/utils/imageUrl'
+import { storage } from '@/utils/mmkv'
 import { formatDurationToHHMMSS } from '@/utils/time'
 
 export interface TrackMenuItem {
@@ -219,7 +220,9 @@ export const TrackListItem = memo(function TrackListItem({
 										variant='bodySmall'
 										numberOfLines={1}
 									>
-										{data.artist.name ?? '未知'}
+										{storage.getString(`songArtist:${data.uniqueKey}`) ||
+											data.artist.name ||
+											'未知'}
 									</VariantPlainText>
 									<VariantPlainText
 										style={styles.dotSeparator}

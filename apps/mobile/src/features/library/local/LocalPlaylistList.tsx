@@ -17,6 +17,7 @@ import {
 import useAppStore from '@/hooks/stores/useAppStore'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useMenuActions } from '@/hooks/ui/useMenuActions'
+import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import type { Playlist } from '@/types/core/media'
 
 import LocalPlaylistItem from './LocalPlaylistItem'
@@ -58,7 +59,7 @@ const LocalPlaylistListComponent = memo(() => {
 	const hasBilibiliCookie = useAppStore((state) => state.hasBilibiliCookie)
 
 	const {
-		data: playlists,
+		data: allPlaylists,
 		isPending: playlistsIsPending,
 		isRefetching: playlistsIsRefetching,
 		refetch,
@@ -66,13 +67,17 @@ const LocalPlaylistListComponent = memo(() => {
 	} = usePlaylistLists()
 
 	const { data: searchResults } = useSearchPlaylists(deferredSearchQuery, true)
+	const likedId = allPlaylists?.find(isLikedPlaylist)?.id
+
+	const playlists = useMemo(
+		() => allPlaylists?.filter((item) => item.id !== likedId) ?? [],
+		[allPlaylists, likedId],
+	)
 
 	const finalPlaylists = useMemo(() => {
 		if (deferredSearchQuery.trim()) {
-			return searchResults ?? []
+			return searchResults?.filter((item) => item.id !== likedId) ?? []
 		}
-
-		if (!playlists) return []
 
 		if (!hasBilibiliCookie()) return playlists
 
@@ -93,7 +98,13 @@ const LocalPlaylistListComponent = memo(() => {
 			},
 			...playlists,
 		] as (Playlist & { isToView?: boolean })[]
-	}, [hasBilibiliCookie, playlists, deferredSearchQuery, searchResults])
+	}, [
+		hasBilibiliCookie,
+		playlists,
+		deferredSearchQuery,
+		searchResults,
+		likedId,
+	])
 
 	const keyExtractor = useCallback((item: Playlist) => item.id.toString(), [])
 
@@ -150,9 +161,7 @@ const LocalPlaylistListComponent = memo(() => {
 					播放列表
 				</Text>
 				<View style={styles.headerActionsContainer}>
-					<Text variant='bodyMedium'>
-						{playlists.length ?? 0}&thinsp;个播放列表
-					</Text>
+					<Text variant='bodyMedium'>{playlists.length}&thinsp;个播放列表</Text>
 					<MenuView {...menuActions}>
 						<IconButton
 							icon='plus'

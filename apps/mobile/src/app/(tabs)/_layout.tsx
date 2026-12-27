@@ -11,8 +11,9 @@ import useSkinStore from '@/hooks/stores/useSkinStore'
 import useActiveSkin from '@/hooks/theme/useActiveSkin'
 import { NativeTabRailWidthContext } from '@/hooks/ui/useResponsiveLayout'
 
-const searchIcon = MaterialIcon.getImageSourceSync('magnify', 24)
+const searchIcon = MaterialIcon.getImageSourceSync('compass-outline', 24)
 const libraryIcon = MaterialIcon.getImageSourceSync('bookshelf', 24)
+const likedIcon = MaterialIcon.getImageSourceSync('heart', 24)
 const settingsIcon = MaterialIcon.getImageSourceSync('cog-outline', 24)
 const profileIcon = MaterialIcon.getImageSourceSync('account', 24)
 
@@ -144,7 +145,7 @@ export default function TabLayout() {
 						colors,
 					)}
 				>
-					<NativeTabs.Trigger.Label>搜索</NativeTabs.Trigger.Label>
+					<NativeTabs.Trigger.Label>发现</NativeTabs.Trigger.Label>
 					<NativeTabs.Trigger.Icon
 						src={iconSource(icons?.home, searchIcon)}
 						renderingMode={icons?.home.default ? 'original' : 'template'}
@@ -165,6 +166,19 @@ export default function TabLayout() {
 					<NativeTabs.Trigger.Icon
 						src={iconSource(icons?.library, libraryIcon)}
 						renderingMode={icons?.library.default ? 'original' : 'template'}
+					/>
+				</NativeTabs.Trigger>
+				<NativeTabs.Trigger
+					name='liked'
+					testID='tab-liked'
+					disableAutomaticContentInsets
+					contentStyle={contentStyle}
+					unstable_nativeProps={nativeIconProps(undefined, likedIcon, colors)}
+				>
+					<NativeTabs.Trigger.Label>我喜欢</NativeTabs.Trigger.Label>
+					<NativeTabs.Trigger.Icon
+						src={likedIcon}
+						renderingMode='template'
 					/>
 				</NativeTabs.Trigger>
 				<NativeTabs.Trigger

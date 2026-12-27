@@ -13,9 +13,13 @@ import {
 import { formatChartCount } from '@/lib/utils/musicRank'
 
 import { MusicResults } from './PlatformChartList'
+import { Pager } from './PlaylistResults'
 
-const sources: MusicSource[] = [
+export type ResultSource = MusicSource | 'playlist'
+
+const sources: ResultSource[] = [
 	'all',
+	'playlist',
 	'qqmusic',
 	'netease',
 	'kugou',
@@ -27,8 +31,8 @@ export function SourceBar({
 	source,
 	onChange,
 }: {
-	source: MusicSource
-	onChange: (value: MusicSource) => void
+	source: ResultSource
+	onChange: (value: ResultSource) => void
 }) {
 	const { colors } = useTheme()
 
@@ -55,7 +59,7 @@ export function SourceBar({
 						}
 						onPress={() => onChange(s)}
 					>
-						{searchNames[s]}
+						{s === 'playlist' ? '歌单' : searchNames[s]}
 					</Button>
 				))}
 			</ScrollView>
@@ -104,24 +108,7 @@ export function MusicSearch({
 								: source === 'up'
 									? '点击查看 UP 主投稿'
 									: '外部歌曲匹配 B 站播放'}{' '}
-					· 第 {page} 页
 				</Text>
-				{page > 1 && (
-					<Button
-						compact
-						onPress={() => setPage(page - 1)}
-					>
-						上一页
-					</Button>
-				)}
-				{data?.more && (
-					<Button
-						compact
-						onPress={() => setPage(page + 1)}
-					>
-						下一页
-					</Button>
-				)}
 				{(error || !!data?.failed.length) && (
 					<Button
 						compact
@@ -164,6 +151,11 @@ export function MusicSearch({
 						refresh={() => void refetch()}
 					/>
 				))}
+			<Pager
+				page={page}
+				more={!!data?.more}
+				onChange={setPage}
+			/>
 		</>
 	)
 }

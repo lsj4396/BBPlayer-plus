@@ -43,6 +43,7 @@ import { usePlayerQueueSheetStore } from '@/hooks/stores/usePlayerQueueSheetStor
 import { NativeTabRailWidthContext } from '@/hooks/ui/useResponsiveLayout'
 import * as Haptics from '@/utils/haptics'
 import { resolveBilibiliImageUrl, resolveTrackCover } from '@/utils/imageUrl'
+import { storage } from '@/utils/mmkv'
 
 import ActivityIndicator from './common/ActivityIndicator'
 
@@ -397,7 +398,11 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 											numberOfLines={1}
 											style={{ color: colors.onSurfaceVariant }}
 										>
-											{currentTrack.artist?.name ?? '未知'}
+											{storage.getString(
+												`songArtist:${currentTrack.uniqueKey}`,
+											) ||
+												currentTrack.artist?.name ||
+												'未知'}
 										</Text>
 									</Animated.View>
 
