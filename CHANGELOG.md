@@ -1,5 +1,19 @@
 # 更新日志
 
+## My-BBPlayer 2.12.1 · Windows · B 站主题
+
+在「设置 → B 站主题」输入名称，搜索装扮或收藏集，点击「添加并应用」。如果包含多款应用皮肤，可以选择其中一款。
+
+- 主题会同步到页面、侧边导航、底部播放栏和展开的播放器，保留当前深浅模式。
+- 「我的主题」支持离线切换、删除和恢复默认。重启后自动恢复上次的选择。
+- 部分装扮没有可用皮肤。下载失败时保留当前主题。主题图片保存在本机，换设备后需要重新下载。
+
+**[下载 Windows x64 2.12.1 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.12.1/My-BBPlayer-2.12.1-win-x64.zip)**
+
+升级前请备份歌单，从系统托盘退出旧版，将 ZIP 完整解压到新目录后运行 `BBPlayer-win-x64\BBPlayer.exe`。Windows 包未做 Authenticode 签名。
+
+**Android 保持 2.12.0**，已安装该版本的用户无需更新。[下载 Android ARM64 2.12.0 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.12.0/My-BBPlayer-2.12.0-android-arm64-v8a.apk)
+
 ## My-BBPlayer 2.12.0 · Windows 与 Android
 
 - 两端都可以从热门歌单和排行榜详情批量导入「我喜欢」、已有个人歌单或新建歌单。自动读取后续页，支持按筛选结果导入、停止匹配、去重和导入数量提示。

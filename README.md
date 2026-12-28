@@ -2,20 +2,20 @@
 
 **[下载最新版本](https://github.com/lsj4396/my-bbplayer/releases/latest) · [历史版本](https://github.com/lsj4396/my-bbplayer/releases) · [反馈问题](https://github.com/lsj4396/my-bbplayer/issues)**
 
-[Windows x64 2.11.1](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.1) · [Android ARM64 2.11.2](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.11.2) · [MIT](LICENSE)
+[Windows x64 2.12.1](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.12.1) · [Android ARM64 2.12.0](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.12.0) · [MIT](LICENSE)
 
 My-BBPlayer 是基于 BBPlayer 独立维护的音乐播放器。这个分支把原有的移动端收听体验带到 Windows，在两端统一搜索、收藏和排队操作。你可以通过歌曲名或歌手查找音乐信息，再从可访问的 B 站视频中选择版本。
 
 [二次开发新增与改进](#二次开发新增与改进) · [平台能力与限制](#平台能力与限制) · [实际界面](#实际界面) · [开发和构建](#开发和构建)
 
-当前源码版本为 **2.12.0**，Windows 和 Android 版本号已统一。以下下载链接指向已公开的安装包，版本以链接标注为准。
+**Windows 2.12.1** 新增 B 站主题。**Android 保持 2.12.0**，已安装该版本的手机无需更新。
 
 ## 下载与更新
 
 | 使用环境 | 选择附件 | 安装方式 |
 | --- | --- | --- |
-| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.1/My-BBPlayer-2.11.1-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-win-x64\BBPlayer.exe`。请保留同目录的运行库、授权文件和 resources。 |
-| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.2/My-BBPlayer-2.11.2-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
+| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 2.12.1 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.12.1/My-BBPlayer-2.12.1-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-win-x64\BBPlayer.exe`。请保留同目录的运行库、授权文件和 resources。 |
+| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 2.12.0 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.12.0/My-BBPlayer-2.12.0-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
 
 Windows 包未做 Authenticode 签名。升级前在系统托盘退出旧版，备份歌单，再将新版解压到新目录。桌面版沿用原有的 BBPlayer Desktop 本机数据目录。Android 使用独立签名和包名 `com.lsj4396.mybbplayer`，可与原版或预览版共存。首次切换请先在旧应用中备份，再在新应用里恢复兼容的数据。后续升级使用同一签名的较新 APK 覆盖安装。请通过本仓库 Releases 更新。
 
@@ -78,6 +78,7 @@ Windows 和 Android 都可以从 **音乐库 → 排行榜** 打开 QQ 音乐、
 | 我的歌单 | 管理自建歌单，新建、导入、整理、导出或共享歌单 |
 | 设置 | 独立页面管理播放、外观、音效、定时暂停、本机数据和 WebDAV 备份 |
 
+- **B 站主题**　在「设置 → B 站主题」搜索装扮或收藏集，点击「添加并应用」。若有多款应用皮肤，可选择其中一款。主题同步到页面、侧边导航、底部播放栏和展开的播放器，保留深浅模式。「我的主题」支持离线切换、删除和恢复默认。桌面备份只记录主题编号，换设备后需重新下载图片。
 - **播放与音效**　支持进度拖动、前后跳转 15 秒、0.5 至 3 倍速、音量和静音、播放位置记忆、首选音质（含 Hi-Res，取决于音源和账号权限）、响度均衡、八段均衡器、深浅主题及首选歌词源。
 - **播放历史与统计**　可在时间顺序和播放次数排行之间切换。历史页统计听歌总时长、曲目数、播放次数和听歌天数，并用近 90 天的热力图显示每天的听歌时长。
 - **离线播放与导出**　优先播放已缓存的音频。导出 M4A 时写入歌名和歌手，在信息可用时附带专辑、封面和歌词。批量缓存会显示进度并统计失败数量。
@@ -151,7 +152,7 @@ pwsh -NoProfile -File scripts/android-release.ps1 -CreateKey
 
 ## 版本与反馈
 
-[2.12.0 更新日志](CHANGELOG.md)记录本次双端调整。[提交问题](https://github.com/lsj4396/my-bbplayer/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
+[更新日志](CHANGELOG.md)记录 Windows 2.12.1 的主题功能及双端历史版本。[提交问题](https://github.com/lsj4396/my-bbplayer/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
 
 ## 原项目与致谢
 
