@@ -267,6 +267,8 @@ const actions = {
 			{
 				width: 740,
 				height: 110,
+				minWidth: 250,
+				minHeight: 60,
 				frame: false,
 				transparent: true,
 				alwaysOnTop: true,
@@ -313,6 +315,17 @@ else {
 			}
 		})
 		ipcMain.handle('player', (e, key, ...args) => {
+			if (
+				overlay &&
+				e.sender === overlay.webContents &&
+				e.senderFrame === overlay.webContents.mainFrame &&
+				key === 'lockLyrics' &&
+				typeof args[0] === 'boolean'
+			) {
+				overlay.setMovable(!args[0])
+				overlay.setResizable(!args[0])
+				return
+			}
 			if (!fromMain(e) || !Object.hasOwn(actions, key)) throw Error('未知操作')
 			return actions[key](...args)
 		})

@@ -32,7 +32,7 @@
 			}
 			#lyrics {
 				-webkit-app-region: drag;
-				margin: 0 50px;
+				margin: 0 84px;
 				padding: 10px 0;
 				min-height: 38px;
 				min-width: 0;
@@ -44,10 +44,48 @@
 				text-shadow: 0 1px 4px #000;
 				user-select: none;
 			}
+			.locked #lyrics {
+				-webkit-app-region: no-drag;
+			}
+			.unmasked {
+				/* Windows 完全透明像素可能穿透鼠标，保留极低透明度以便唤回工具栏。 */
+				background: rgb(0 0 0 / 0.5%);
+				border-color: transparent;
+			}
+			.unmasked button {
+				background: #12151ee0;
+			}
+			.unmasked:not(:hover):not(:has(:focus-visible)) button {
+				opacity: 0;
+			}
+			#lock {
+				left: 8px;
+			}
+			#mask {
+				left: 46px;
+			}
+			#close {
+				right: 8px;
+			}
+			svg {
+				display: block;
+				margin: auto;
+				width: 18px;
+				height: 18px;
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 2;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+			}
+			.locked .open-lock,
+			main:not(.locked) .closed-lock,
+			.unmasked .slash {
+				display: none;
+			}
 			button {
 				-webkit-app-region: no-drag;
 				position: absolute;
-				right: 8px;
 				top: 8px;
 				width: 34px;
 				height: 34px;
@@ -61,8 +99,13 @@
 				border-radius: 50%;
 				cursor: pointer;
 			}
-			button:hover,
-			button:focus-visible {
+			button[aria-pressed='true'],
+			main button:hover,
+			main button:focus-visible {
+				background: #385e96;
+			}
+			#close:hover,
+			#close:focus-visible {
 				background: #c64453;
 			}
 		</style>
@@ -71,6 +114,59 @@
 		<main>
 			<div id="lyrics">BBPlayer</div>
 			<button
+				id="lock"
+				type="button"
+				aria-pressed="false"
+				aria-label="锁定悬浮歌词"
+				title="锁定悬浮歌词"
+			>
+				<svg
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+				>
+					<rect
+						x="4"
+						y="10"
+						width="16"
+						height="11"
+						rx="2"
+					/>
+					<path
+						class="open-lock"
+						d="M7 10V7a5 5 0 0 1 10 0"
+					/>
+					<path
+						class="closed-lock"
+						d="M7 10V7a5 5 0 0 1 10 0v3"
+					/>
+					<path d="M12 15v2" />
+				</svg>
+			</button>
+			<button
+				id="mask"
+				type="button"
+				aria-pressed="false"
+				aria-label="隐藏遮罩"
+				title="隐藏遮罩"
+			>
+				<svg
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+				>
+					<path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+					<circle
+						cx="12"
+						cy="12"
+						r="3"
+					/>
+					<path
+						class="slash"
+						d="M3 3l18 18"
+					/>
+				</svg>
+			</button>
+			<button
+				id="close"
 				type="button"
 				aria-label="关闭悬浮歌词"
 				title="关闭悬浮歌词"

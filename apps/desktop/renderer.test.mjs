@@ -1238,6 +1238,37 @@ test('悬浮歌词独立关闭，更新双行歌词不会覆盖关闭按钮', (t
 	w.eval(read('lyrics.js'))
 	receive('line', '原文\n翻译')
 	assert.equal(w.document.querySelector('#lyrics').textContent, '原文\n翻译')
-	w.document.querySelector('button').click()
+	w.document.querySelector('#close').click()
 	assert.equal(closed.mock.callCount(), 1)
+})
+
+test('悬浮歌词锁定与遮罩可独立切换，切换后保留歌词', async (t) => {
+	const dom = new JSDOM(read('lyrics.html'), { runScripts: 'outside-only' })
+	const w = dom.window
+	t.after(() => w.close())
+	const calls = []
+	w.player = {
+		call: async (...args) => calls.push(args),
+		onEvent: (receive) => receive('line', '当前歌词'),
+	}
+	w.eval(read('lyrics.js'))
+	const panel = w.document.querySelector('main')
+	const lock = w.document.getElementById('lock')
+	const mask = w.document.getElementById('mask')
+	lock.click()
+	await tick()
+	mask.click()
+	assert.ok(panel.matches('.locked.unmasked'))
+	assert.equal(lock.title, '解锁悬浮歌词')
+	assert.equal(mask.title, '显示遮罩')
+	lock.click()
+	await tick()
+	assert.ok(panel.matches('.unmasked:not(.locked)'))
+	mask.click()
+	assert.equal(panel.className, '')
+	assert.equal(w.document.getElementById('lyrics').textContent, '当前歌词')
+	assert.deepEqual(calls, [
+		['lockLyrics', true],
+		['lockLyrics', false],
+	])
 })
