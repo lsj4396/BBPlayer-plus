@@ -1255,14 +1255,45 @@ test('悬浮歌词锁定与遮罩可独立切换，切换后保留歌词', async
 	const panel = w.document.querySelector('main')
 	const lock = w.document.getElementById('lock')
 	const mask = w.document.getElementById('mask')
+
+	const checkLock = (locked) => {
+		// JSDOM 的计算样式不包含 Electron 专用属性，直接检查匹配的规则。
+		const regions = Array.from(w.document.styleSheets[0].cssRules).filter(
+			(rule) => rule.style.getPropertyValue('-webkit-app-region'),
+		)
+
+		const region = (node) =>
+			regions
+				.findLast((rule) => node.matches(rule.selectorText))
+				?.style.getPropertyValue('-webkit-app-region')
+
+		assert.equal(region(panel), locked ? 'no-drag' : 'drag')
+
+		for (const button of panel.querySelectorAll('button')) {
+			assert.equal(region(button), 'no-drag')
+		}
+
+		for (const [selector, visible] of [
+			['.open-lock', !locked],
+			['.closed-lock', locked],
+		]) {
+			const icon = lock.querySelector(selector)
+
+			assert.equal(w.getComputedStyle(icon).display !== 'none', visible)
+		}
+	}
+
+	checkLock(false)
 	lock.click()
 	await tick()
 	mask.click()
+	checkLock(true)
 	assert.ok(panel.matches('.locked.unmasked'))
 	assert.equal(lock.title, '解锁悬浮歌词')
 	assert.equal(mask.title, '显示遮罩')
 	lock.click()
 	await tick()
+	checkLock(false)
 	assert.ok(panel.matches('.unmasked:not(.locked)'))
 	mask.click()
 	assert.equal(panel.className, '')

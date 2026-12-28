@@ -19,7 +19,10 @@
 					bold 25px/1.5 'Microsoft YaHei',
 					sans-serif;
 			}
+			/* 整个面板作为拖动区，避免歌词换行时可拖动范围跟着变化。 */
 			main {
+				-webkit-app-region: drag;
+				user-select: none;
 				position: relative;
 				flex: 1;
 				min-width: 0;
@@ -31,7 +34,6 @@
 				border-radius: 16px;
 			}
 			#lyrics {
-				-webkit-app-region: drag;
 				margin: 0 84px;
 				padding: 10px 0;
 				min-height: 38px;
@@ -42,9 +44,8 @@
 				white-space: pre-line;
 				text-align: center;
 				text-shadow: 0 1px 4px #000;
-				user-select: none;
 			}
-			.locked #lyrics {
+			main.locked {
 				-webkit-app-region: no-drag;
 			}
 			.unmasked {
@@ -77,6 +78,10 @@
 				stroke-width: 2;
 				stroke-linecap: round;
 				stroke-linejoin: round;
+			}
+			#lock svg {
+				width: 21px;
+				height: 21px;
 			}
 			.locked .open-lock,
 			main:not(.locked) .closed-lock,
@@ -124,22 +129,26 @@
 					viewBox="0 0 24 24"
 					aria-hidden="true"
 				>
-					<rect
-						x="4"
-						y="10"
-						width="16"
-						height="11"
-						rx="2"
-					/>
-					<path
-						class="open-lock"
-						d="M7 10V7a5 5 0 0 1 10 0"
-					/>
-					<path
-						class="closed-lock"
-						d="M7 10V7a5 5 0 0 1 10 0v3"
-					/>
-					<path d="M12 15v2" />
+					<g class="open-lock">
+						<path d="M12 11V7a5 5 0 0 1 10 0v1" />
+						<rect
+							x="2"
+							y="11"
+							width="15"
+							height="11"
+							rx="2"
+						/>
+						<path d="M9.5 15.5v2" />
+					</g>
+					<g class="closed-lock">
+						<path d="M7 11V7a5 5 0 0 1 10 0v4" />
+						<path
+							fill="currentColor"
+							stroke="none"
+							fill-rule="evenodd"
+							d="M6 9h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3ZM11 16a2 2 0 1 1 2 0v2.5h-2Z"
+						/>
+					</g>
 				</svg>
 			</button>
 			<button
