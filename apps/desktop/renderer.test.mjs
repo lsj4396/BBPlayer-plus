@@ -1332,3 +1332,27 @@ test('播放页点击歌名按完整标题搜索音乐，保留播放状态和�
 	await click('#next')
 	assert.equal(one('#mini b').textContent, '曲目2')
 })
+
+test('标题栏仅保留图标，窗口按钮配色随播放页和主题切换', async (t) => {
+	const { one, click, calls, nav, w } = await start(t, {
+		queue: rows(1),
+		dark: false,
+	})
+
+	const contrast = () => calls.findLast(([name]) => name === 'titleContrast')[1]
+
+	assert.equal(one('#window-title').textContent.trim(), '')
+	assert.ok(one('#window-title img'))
+	assert.equal(one('aside h2').textContent.trim(), 'BBPlayer')
+	assert.equal(one('header #window-title'), null)
+	assert.equal(contrast(), false)
+	await click('#mini')
+	assert.equal(contrast(), true)
+	await click('#collapse')
+	assert.equal(contrast(), false)
+	await nav('settings')
+	const theme = one('[name="theme"]')
+	theme.value = 'dark'
+	theme.dispatchEvent(new w.Event('change', { bubbles: true }))
+	assert.equal(contrast(), true)
+})

@@ -2104,7 +2104,15 @@ function setup() {
 	out.connect(normalizeNode).connect(volumeNode).connect(context.destination)
 	applySound()
 }
+let lastTitleContrast
+function syncTitleContrast() {
+	const dark = db.dark || document.body.classList.contains('expanded')
+	if (lastTitleContrast === dark) return
+	lastTitleContrast = dark
+	void call('titleContrast', dark)
+}
 function applySound() {
+	syncTitleContrast()
 	document.body.classList.toggle('dark', db.dark)
 	$('volume').value = db.volume
 	$('rate').value = db.rate
@@ -2133,6 +2141,7 @@ let gain = 1
 function expandPlayer(show) {
 	if (!current) return
 	document.body.classList.toggle('expanded', show)
+	syncTitleContrast()
 	document.querySelector('aside').inert = show
 	document.querySelector('main').inert = show
 	$('mini').setAttribute('aria-expanded', String(show))

@@ -1055,7 +1055,7 @@ body:not(.playing) .pause-icon {
 }
 .expanded #sleeve {
 	position: relative;
-	width: min(29vw, calc(100vh - 400px), 465px);
+	width: min(29vw, calc(100vh - var(--title-height) - 400px), 465px);
 	aspect-ratio: 1;
 	transform: translateX(-6%);
 	margin-bottom: 3vh;
@@ -1892,7 +1892,8 @@ body {
 		radial-gradient(ellipse 58% 64% at 95% 15%, var(--mist-b), transparent),
 		radial-gradient(ellipse 60% 52% at 58% 105%, var(--mist-c), transparent),
 		var(--canvas);
-	padding: var(--gap);
+	--title-height: env(titlebar-area-height, 0px);
+	padding: calc(var(--gap) + var(--title-height)) var(--gap) var(--gap);
 	gap: var(--gap);
 	grid-template-rows: minmax(0, 1fr) 88px;
 }
@@ -2093,8 +2094,20 @@ footer {
 #play {
 	box-shadow: 0 4px 14px color-mix(in srgb, var(--green) 25%, transparent);
 }
+#window-title {
+	position: fixed;
+	inset: 0 auto auto 0;
+	z-index: 5;
+	display: flex;
+	align-items: center;
+	width: env(titlebar-area-width, 0px);
+	height: var(--title-height);
+	overflow: hidden;
+	padding-left: 8px;
+	-webkit-app-region: drag;
+}
 .expanded #panel {
-	inset: 0 0 calc(88px + var(--gap) * 2);
+	inset: var(--title-height) 0 calc(88px + var(--gap) * 2);
 }
 .expanded footer {
 	background: rgb(22 23 42 / 48%);

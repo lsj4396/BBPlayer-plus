@@ -143,7 +143,17 @@ async function media(request) {
 	if (!item) return new Response(null, { status: 404 })
 	return serveMedia(request, item, globalThis.fetch, headers)
 }
+// 保留 Windows 原生窗口按钮，标题栏背景由页面主题绘制。
+const titleOverlay = (dark) => ({
+	color: '#00000000',
+	symbolColor: dark ? '#f2f7fb' : '#192f38',
+	height: 30,
+})
 const actions = {
+	titleContrast(dark) {
+		if (process.platform === 'win32')
+			main.setTitleBarOverlay(titleOverlay(dark))
+	},
 	...skinStore(join(root, 'skins'), fetch, nativeImage),
 	shared,
 	...catalog,
@@ -338,6 +348,10 @@ else {
 				minHeight: 625,
 				icon,
 				title: 'BBPlayer',
+				...(process.platform === 'win32' && {
+					titleBarStyle: 'hidden',
+					titleBarOverlay: titleOverlay(false),
+				}),
 			},
 			'index.html',
 		)
