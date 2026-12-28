@@ -2,20 +2,20 @@
 
 **[下载最新版本](https://github.com/lsj4396/BBPlayer-plus/releases/latest) · [历史版本](https://github.com/lsj4396/BBPlayer-plus/releases) · [反馈问题](https://github.com/lsj4396/BBPlayer-plus/issues)**
 
-[Windows x64 2.12.2](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.12.2) · [Android ARM64 2.12.2](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.12.2) · [MIT](LICENSE)
+[Windows x64 2.12.3](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.12.3) · [Android ARM64 2.12.3](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.12.3) · [MIT](LICENSE)
 
 **BBPlayer-plus** 是基于 [BBPlayer](https://github.com/bbplayer-app/BBPlayer) 二次开发的开源音乐播放器，支持 Windows 和 Android。你可以搜索歌曲和歌手，浏览 QQ 音乐、酷狗音乐和网易云音乐的排行榜与热门歌单，再从 B 站选择播放版本。两端都支持批量导入歌单、管理收藏和播放队列。
 
 [二次开发新增与改进](#二次开发新增与改进) · [平台能力与限制](#平台能力与限制) · [实际界面](#实际界面) · [开发和构建](#开发和构建)
 
-**双端 2.12.2** 在歌词页新增快捷校时按钮。点击 −0.5 秒提前显示，点击 +0.5 秒延后显示，按曲目保存。使用 B 站字幕作歌词时自动去掉每行首尾音符。
+**双端 2.12.3** 支持点击播放页歌名搜索当前歌曲。Windows 标题栏与主题背景融合，悬浮歌词可锁定和隐藏遮罩。Android 精简了三个主页面和音乐库歌单页。
 
 ## 下载与更新
 
 | 使用环境 | 选择附件 | 安装方式 |
 | --- | --- | --- |
-| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 2.12.2 便携版](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.12.2/BBPlayer-plus-2.12.2-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-plus-win-x64\BBPlayer-plus.exe`。请保留同目录的运行库、授权文件和 resources。 |
-| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 2.12.2 APK](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.12.2/BBPlayer-plus-2.12.2-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
+| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 2.12.3 便携版](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.12.3/BBPlayer-plus-2.12.3-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-plus-win-x64\BBPlayer-plus.exe`。请保留同目录的运行库、授权文件和 resources。 |
+| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 2.12.3 APK](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.12.3/BBPlayer-plus-2.12.3-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
 
 应用界面显示为 BBPlayer，仓库和发行包使用 BBPlayer-plus。项目原名 My-BBPlayer。已发布的安装包和历史版本保留发布时的名称，下载后看到旧名称属于正常情况。
 
@@ -91,7 +91,7 @@ Windows 和 Android 都可以从 **音乐库 → 排行榜** 打开 QQ 音乐、
 
 ### Android 适配与原版功能
 
-Android 2.12.2 的底部导航和大屏侧栏均为「发现」「音乐库」「我的」三项。设置入口在「我的」右上角。「音乐库 → 歌单」顶部并排显示「我喜欢」和「新建歌单」，更多菜单保留导入、订阅和动态合并。点歌曲旁的爱心即可收藏，收藏的歌曲可在「我喜欢」中搜索、排序和播放。「发现」首页提供音乐和歌单搜索、精选榜单、热门歌单及最近播放入口。搜索结果可横向切换类型，翻页按钮固定在列表下方。发布版使用独立包名与签名，可与原版和预览版共存。
+Android 2.12.3 的底部导航和大屏侧栏均为「发现」「音乐库」「我的」三项。设置入口在「我的」右上角。「音乐库 → 歌单」顶部并排显示「我喜欢」和「新建歌单」，更多菜单保留导入、订阅和动态合并。点歌曲旁的爱心即可收藏，收藏的歌曲可在「我喜欢」中搜索、排序和播放。「发现」首页提供音乐和歌单搜索、精选榜单、热门歌单及最近播放入口。搜索结果可横向切换类型，翻页按钮固定在列表下方。发布版使用独立包名与签名，可与原版和预览版共存。
 
 **沿用原版 BBPlayer 的能力** 包括 Android 的 Orpheus 播放引擎、B 站账号、视频与分 P 搜索、收藏夹、稍后再看、播放历史、下载、歌词、主题、数据备份、歌单管理和外部歌单匹配。本分支在这些能力上增加了上述双端功能，并为 Windows 单独实现了桌面界面和播放流程。
 
@@ -154,7 +154,7 @@ pwsh -NoProfile -File scripts/android-release.ps1 -CreateKey
 
 ## 版本与反馈
 
-[更新日志](CHANGELOG.md)记录 双端 2.12.2 的歌词优化及双端历史版本。[提交问题](https://github.com/lsj4396/BBPlayer-plus/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
+[更新日志](CHANGELOG.md)记录了 2.12.3 的改动及双端历史版本。[提交问题](https://github.com/lsj4396/BBPlayer-plus/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
 
 ## 原项目与致谢
 
