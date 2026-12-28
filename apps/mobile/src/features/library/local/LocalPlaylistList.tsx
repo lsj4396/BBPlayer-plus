@@ -1,14 +1,22 @@
 import { Icon } from '@expo/ui'
 import { LegendList } from '@legendapp/list/react-native'
+import { useRouter } from 'expo-router'
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
-import { Searchbar, Text, useTheme } from 'react-native-paper'
+import {
+	Icon as PaperIcon,
+	Searchbar,
+	Text,
+	TouchableRipple,
+	useTheme,
+} from 'react-native-paper'
 
 import { MenuView } from '@/components/common/FunctionalMenu'
 import IconButton from '@/components/common/IconButton'
 import { DataFetchingError } from '@/features/library/shared/DataFetchingError'
 import { useLibraryGrid } from '@/features/library/shared/useLibraryGrid'
 import { LocalPlaylistListSkeleton } from '@/features/library/skeletons/LibraryTabSkeleton'
+import { LikedCover } from '@/features/playlist/local/components/LikedCover'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import {
 	usePlaylistLists,
@@ -21,11 +29,6 @@ import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import type { Playlist } from '@/types/core/media'
 
 import LocalPlaylistItem from './LocalPlaylistItem'
-
-const CREATE_PLAYLIST_ICON = Icon.select({
-	ios: 'plus.rectangle.on.rectangle',
-	android: import('@expo/material-symbols/playlist_add.xml'),
-})
 
 const IMPORT_PLAYLIST_ICON = Icon.select({
 	ios: 'link',
@@ -49,6 +52,7 @@ const renderPlaylistItem = ({
 }) => <LocalPlaylistItem item={item} />
 
 const LocalPlaylistListComponent = memo(() => {
+	const router = useRouter()
 	const { colors } = useTheme()
 	const { columns } = useLibraryGrid()
 	const haveTrack = useCurrentTrack()
@@ -67,7 +71,8 @@ const LocalPlaylistListComponent = memo(() => {
 	} = usePlaylistLists()
 
 	const { data: searchResults } = useSearchPlaylists(deferredSearchQuery, true)
-	const likedId = allPlaylists?.find(isLikedPlaylist)?.id
+	const liked = allPlaylists?.find(isLikedPlaylist)
+	const likedId = liked?.id
 
 	const playlists = useMemo(
 		() => allPlaylists?.filter((item) => item.id !== likedId) ?? [],
@@ -116,12 +121,6 @@ const LocalPlaylistListComponent = memo(() => {
 
 	const menuActions = useMenuActions([
 		{
-			title: '新建播放列表',
-			image: CREATE_PLAYLIST_ICON,
-			onPress: () =>
-				openModal('CreatePlaylist', { redirectToNewPlaylist: true }),
-		},
-		{
 			title: '导入外部歌单',
 			image: IMPORT_PLAYLIST_ICON,
 			onPress: () => openModal('InputExternalPlaylistInfo', undefined),
@@ -153,6 +152,70 @@ const LocalPlaylistListComponent = memo(() => {
 
 	return (
 		<View style={styles.container}>
+			<View style={styles.shortcuts}>
+				<TouchableRipple
+					testID='library-liked'
+					accessibilityRole='button'
+					accessibilityLabel={`我喜欢，${liked?.itemCount ?? 0} 首歌曲`}
+					onPress={() => router.push('/liked')}
+					style={[
+						styles.shortcut,
+						{ backgroundColor: colors.elevation.level1 },
+					]}
+				>
+					<View style={styles.shortcutContent}>
+						<LikedCover size={40} />
+						<View style={styles.shortcutLabel}>
+							<Text
+								variant='titleSmall'
+								numberOfLines={1}
+							>
+								我喜欢
+							</Text>
+							<Text
+								variant='bodySmall'
+								numberOfLines={1}
+								style={{ color: colors.onSurfaceVariant }}
+							>
+								{liked?.itemCount ?? 0} 首歌曲
+							</Text>
+						</View>
+					</View>
+				</TouchableRipple>
+				<TouchableRipple
+					testID='library-create-playlist'
+					accessibilityRole='button'
+					accessibilityLabel='新建歌单'
+					onPress={() =>
+						openModal('CreatePlaylist', { redirectToNewPlaylist: true })
+					}
+					style={[
+						styles.shortcut,
+						{ backgroundColor: colors.elevation.level1 },
+					]}
+				>
+					<View style={styles.shortcutContent}>
+						<View
+							style={[
+								styles.addIcon,
+								{ backgroundColor: colors.primaryContainer },
+							]}
+						>
+							<PaperIcon
+								source='plus'
+								size={24}
+								color={colors.onPrimaryContainer}
+							/>
+						</View>
+						<Text
+							variant='titleSmall'
+							style={styles.shortcutLabel}
+						>
+							新建歌单
+						</Text>
+					</View>
+				</TouchableRipple>
+			</View>
 			<View style={styles.headerContainer}>
 				<Text
 					variant='titleMedium'
@@ -164,9 +227,9 @@ const LocalPlaylistListComponent = memo(() => {
 					<Text variant='bodyMedium'>{playlists.length}&thinsp;个播放列表</Text>
 					<MenuView {...menuActions}>
 						<IconButton
-							icon='plus'
+							icon='dots-horizontal'
 							testID='library-playlist-menu'
-							accessibilityLabel='播放列表操作'
+							accessibilityLabel='更多歌单操作'
 							size={20}
 						/>
 					</MenuView>
@@ -208,7 +271,9 @@ const LocalPlaylistListComponent = memo(() => {
 							testID='library-playlist-empty'
 							style={styles.emptyList}
 						>
-							没有播放列表
+							{deferredSearchQuery.trim()
+								? '未找到匹配的歌单'
+								: '还没有其他歌单'}
 						</Text>
 					}
 				/>
@@ -221,6 +286,24 @@ const styles = StyleSheet.create({
 	container: {
 		flex: 1,
 		marginHorizontal: 16,
+	},
+	shortcuts: { flexDirection: 'row', gap: 12, marginTop: 8, marginBottom: 6 },
+	shortcut: { flex: 1, borderRadius: 16, overflow: 'hidden' },
+	shortcutContent: {
+		flex: 1,
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 10,
+		padding: 12,
+		minHeight: 68,
+	},
+	shortcutLabel: { flex: 1 },
+	addIcon: {
+		width: 40,
+		height: 40,
+		borderRadius: 7,
+		alignItems: 'center',
+		justifyContent: 'center',
 	},
 	headerContainer: {
 		minHeight: 48,

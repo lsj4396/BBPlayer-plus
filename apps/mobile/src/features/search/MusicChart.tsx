@@ -322,6 +322,18 @@ function CollectionDetail({
 			</View>
 			<MusicResults
 				items={visible}
+				importOptions={{
+					title,
+					query: text.trim(),
+					readPage: async (page, signal) => {
+						const cached = data?.pages[page - 1]
+
+						if (cached) return cached
+						const load = chart ? loadChartTracks : loadPlaylist
+
+						return load(transport(signal), source, id, page)
+					},
+				}}
 				isFetching={isFetching && !isFetchingNextPage}
 				refresh={() => void refetch()}
 				collection

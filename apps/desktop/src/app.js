@@ -4,6 +4,7 @@ import {
 	subtitleLines,
 	subtitlesToLrc,
 } from '@/features/player/utils/subtitles'
+import { prepareCatalogImport } from '@/lib/services/catalogImport.mjs'
 import { importTitle } from '@/lib/utils/importTitle'
 import { listQueue, nextQueue } from '@/lib/utils/listQueue'
 import {
@@ -529,6 +530,7 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 	view.append(intro)
 	const songs = []
 	const seen = new Set()
+	const pages = new Map()
 	const status = message(intro.lastChild, '正在加载歌曲…')
 	status.setAttribute('role', 'status')
 	const actions = tools(intro.lastChild)
@@ -556,11 +558,16 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		save()
 		toast('已加入队列')
 	})
-	play.disabled = enqueue.disabled = true
-	actions.append(play, enqueue)
+	const importButton = button('批量导入', importCollection)
+	importButton.id = 'catalogImport'
+	let importing = false
+	let operation = 0
+	play.disabled = enqueue.disabled = importButton.disabled = true
+	actions.append(play, enqueue, importButton)
 	const more = button('加载更多', () => load(), 'load-more')
 	const results = document.createElement('div')
 	const filter = songFilter(view, (term) => {
+		if (importing) stopImport()
 		query = term
 		if (query && hasMore && !busy && !failed) void load()
 		render(true)
@@ -570,12 +577,88 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		filter.setAttribute('aria-label', filter.placeholder)
 	}
 	view.append(results)
+	function stopImport() {
+		operation++
+		importing = false
+		importButton.textContent = '批量导入'
+		importButton.disabled = !visible.length
+	}
+	async function importCollection() {
+		if (importing) return stopImport()
+		const answer = await ask(
+			'批量导入',
+			'<p>' +
+				(query ? '导入全部筛选结果' : '导入全部歌曲') +
+				'，自动匹配 B 站版本，跳过重复和未匹配曲目。</p>' +
+				select(
+					'目标歌单',
+					'index',
+					{ ...db.lists.map((list) => list.name), new: '＋ 新建歌单' },
+					0,
+				),
+		)
+		if (!answer || id !== viewId) return
+		let target = db.lists[answer.index]
+		const createNew = answer.index === 'new'
+		if (createNew) {
+			const data = await ask('新建歌单', input('歌单名称', 'name', item.title))
+			const title = data?.name.trim()
+			if (!title || id !== viewId) return
+			if (db.lists.some((list) => list.name === title))
+				return toast('歌单已存在，请选择已有歌单')
+			target = { name: title, items: [] }
+		}
+		if (!target) return
+		const ticket = ++operation
+		const active = () => ticket === operation && id === viewId
+		importing = true
+		try {
+			const result = await prepareCatalogImport({
+				query,
+				readPage,
+				active,
+				progress: (text) => {
+					importButton.textContent = text + ' · 停止'
+				},
+				match: async (song) => {
+					const track = await resolvedTrack(virtual(song), false, true, active)
+					if (track?.bvid) return { bvid: track.bvid, value: track }
+				},
+			})
+			if (!result || !active()) return
+			if (!result.tracks.length)
+				return toast('没有可导入的匹配歌曲，请检查网络或手动选版')
+			if (createNew) db.lists.push(target)
+			if (!db.lists.includes(target)) return toast('目标歌单已不存在')
+			const existing = new Set(target.items.map(key))
+			const additions = result.tracks.filter(
+				(track) => !existing.has(key(track)),
+			)
+			target.items.push(...additions)
+			save()
+			refreshButtons()
+			toast(
+				'已导入 ' +
+					additions.length +
+					' 首到「' +
+					target.name +
+					'」，跳过 ' +
+					(result.total - additions.length) +
+					' 首',
+			)
+		} catch {
+			if (active()) toast('导入失败，请刷新列表后重试')
+		} finally {
+			if (active()) stopImport()
+		}
+	}
 	function render(reset = false) {
 		const start = reset ? 0 : visible.length
 		const matches = matchingTracks(songs, query)
 		if (reset) visible = []
 		visible.push(...matches.slice(start))
 		play.disabled = enqueue.disabled = !visible.length
+		if (!importing) importButton.disabled = !visible.length
 		const partial = hasMore || total > songs.length
 		play.textContent = query
 			? '播放结果'
@@ -609,6 +692,27 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		if (hasMore) view.append(more)
 		else more.remove()
 	}
+	// 展示和导入共享同一页请求，失败时允许重新读取。
+	async function readPage(page) {
+		if (pages.has(page)) return pages.get(page)
+		const request = chart
+			? cachedChart(
+					'ranking:' + source + ':' + item.id + ':' + page,
+					() => call('chartTracks', source, item.id, page),
+					refresh,
+				).then((snapshot) => {
+					stale ||= snapshot.stale
+					return snapshot.data
+				})
+			: call('popularTracks', source, item.id, page)
+		pages.set(page, request)
+		try {
+			return await request
+		} catch (error) {
+			pages.delete(page)
+			throw error
+		}
+	}
 	async function load() {
 		if (busy || !hasMore) return
 		busy = true
@@ -616,20 +720,13 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		more.disabled = true
 		more.textContent = '加载中…'
 		try {
-			let result
-			if (chart) {
-				const snapshot = await cachedChart(
-					'ranking:' + source + ':' + item.id + ':' + number,
-					() => call('chartTracks', source, item.id, number),
-					refresh,
-				)
-				result = snapshot.data
-				stale ||= snapshot.stale
-				if (period && result.date && period !== result.date)
-					throw Error('榜期已变化')
-				period = result.date
-			} else result = await call('popularTracks', source, item.id, number)
+			const result = await readPage(number)
 			if (id !== viewId) return
+			if (period && result.date && period !== result.date) {
+				pages.delete(number)
+				throw Error('榜期已变化')
+			}
+			period ||= result.date
 			const start = songs.length
 			for (const song of result.items) {
 				if (seen.has(song.key)) continue
@@ -2111,9 +2208,12 @@ function flipPlayer() {
 }
 
 function openQueue() {
-	if (!document.body.classList.contains('expanded')) return queuePage()
+	if (dialog.open) return
 	const list = $('queueList')
 	list.replaceChildren()
+	$('manageQueue').hidden =
+		document.body.classList.contains('expanded') || !db.queue.length
+	if (!db.queue.length) message(list, '播放队列为空')
 	for (const [index, t] of db.queue.entries()) {
 		const row = button(
 			'',
@@ -2134,7 +2234,7 @@ function openQueue() {
 			time(t.duration)
 		list.append(row)
 	}
-	$('upNext').showModal()
+	if (!$('upNext').open) $('upNext').showModal()
 	list.querySelector('.active')?.scrollIntoView({ block: 'center' })
 }
 
@@ -2248,6 +2348,7 @@ async function play(
 	lastLine = -1
 	resetProgress()
 	showTrack(t)
+	if ($('upNext').open) openQueue()
 	if (visits[cursor]?.render === queuePage) queuePage()
 	void panel(pane)
 	let res
@@ -3056,6 +3157,10 @@ async function init() {
 		save()
 	}
 	$('queue').onclick = openQueue
+	$('manageQueue').onclick = () => {
+		$('upNext').close()
+		queuePage()
+	}
 	$('closeQueue').onclick = () => $('upNext').close()
 	$('upNext').onclick = (e) => {
 		if (e.target === $('upNext')) $('upNext').close()

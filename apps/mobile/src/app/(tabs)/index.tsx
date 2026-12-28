@@ -70,6 +70,7 @@ function SearchPageContent() {
 
 	const dismissPanel = useCallback(() => {
 		setSearchFocused(false)
+		setPlaylistMode(false)
 		searchBarRef.current?.blur()
 		Keyboard.dismiss()
 	}, [])
@@ -252,48 +253,8 @@ function SearchPageContent() {
 			)}
 			<View style={[styles.header, { paddingTop: insets.top + 6 }]}>
 				<Text style={[styles.title, { color: headerForegroundColor }]}>
-					{searchFocused ? '搜索' : '发现'}
+					{searchFocused ? (playlistMode ? '搜歌单' : '搜索') : '发现'}
 				</Text>
-				<View
-					style={{
-						flexDirection: 'row',
-						backgroundColor: colors.surfaceVariant,
-						borderRadius: 22,
-						padding: 3,
-					}}
-				>
-					{['音乐', '歌单'].map((label, i) => {
-						const selected = playlistMode === (i === 1)
-
-						return (
-							<Pressable
-								accessibilityRole='tab'
-								accessibilityState={{ selected }}
-								key={label}
-								onPress={() => {
-									setPlaylistMode(i === 1)
-									searchBarRef.current?.focus()
-								}}
-								style={{
-									backgroundColor: selected ? colors.surface : 'transparent',
-									borderRadius: 20,
-									paddingVertical: 6,
-									paddingHorizontal: 16,
-								}}
-							>
-								<Text
-									style={{
-										fontSize: 13,
-										fontWeight: selected ? '700' : '400',
-										color: selected ? colors.primary : colors.onSurfaceVariant,
-									}}
-								>
-									{label}
-								</Text>
-							</Pressable>
-						)
-					})}
-				</View>
 			</View>
 			<View
 				pointerEvents='box-none'
@@ -313,7 +274,10 @@ function SearchPageContent() {
 					onIconPress={() => void handleEnter(searchQuery)}
 					onClearIconPress={() => setSearchQuery('')}
 					onFocus={() => setSearchFocused(true)}
-					onBlur={() => setSearchFocused(false)}
+					onBlur={() => {
+						setSearchFocused(false)
+						setPlaylistMode(false)
+					}}
 					loading={isLoading}
 					editable={!isLoading}
 					returnKeyType='search'

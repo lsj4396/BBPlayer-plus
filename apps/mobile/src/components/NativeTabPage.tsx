@@ -7,7 +7,7 @@ import { useTheme } from 'react-native-paper'
 import { SafeAreaView } from 'react-native-screens/experimental'
 
 import { ScreenErrorBoundary } from '@/components/error-boundary'
-import { useNowPlayingBar } from '@/hooks/ui/useNowPlayingBar'
+import { nowPlayingBarStore$ } from '@/hooks/stores/nowPlayingBarStore'
 import { NativeTabRailWidthContext } from '@/hooks/ui/useResponsiveLayout'
 
 import ResponsiveContent from './layout/ResponsiveContent'
@@ -48,9 +48,15 @@ export default function NativeTabPage({
 			measureContent()
 		}, [measureContent]),
 	)
-	// A side rail has no bottom tab bar. Let the docked player's background
-	// cover the gesture area and apply its safe inset inside the player itself.
-	useNowPlayingBar(undefined, railWidth > 0 ? 0 : bottomTabBarHeight)
+
+	// 切换标签或打开弹窗时沿用上次的实测高度，避免新标签测量前播放条下跳。
+	useFocusEffect(
+		useCallback(() => {
+			if (railWidth > 0) nowPlayingBarStore$.bottomTabBarHeight.set(0)
+			else if (bottomTabBarHeight > 0)
+				nowPlayingBarStore$.bottomTabBarHeight.set(bottomTabBarHeight)
+		}, [bottomTabBarHeight, railWidth]),
+	)
 
 	return (
 		<SafeAreaView

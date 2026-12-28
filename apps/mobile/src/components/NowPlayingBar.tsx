@@ -150,16 +150,8 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 	// 宽屏导航栏常驻根布局，所有显示播放条的页面都给它让出同样的宽度。
 	const railWidth = useContext(NativeTabRailWidthContext)
 
-	const retainedBottomTabBarHeight = useValue(
-		nowPlayingBarStore$.retainedBottomTabBarHeight,
-	)
-
 	const bottomBarHeight =
-		segments[0] === '(tabs)'
-			? tabBarHeight
-			: segments[0] === 'modal'
-				? retainedBottomTabBarHeight
-				: 0
+		segments[0] === '(tabs)' || segments[0] === 'modal' ? tabBarHeight : 0
 
 	const nowPlayingBarStyle = useAppStore((s) => s.settings.nowPlayingBarStyle)
 	const pureWhiteBackground = useAppStore((s) => s.settings.pureWhiteBackground)

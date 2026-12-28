@@ -180,7 +180,7 @@ function settleNowPlayingBar(routeName: string) {
 	// Modal 需要沿用其底层页面的位置；其余非 Tab 页面不能
 	// 继承此前 Tab 页留下的高度。
 	if (routeName !== '(tabs)' && routeName !== 'modal') {
-		nowPlayingBarStore$.retainedBottomTabBarHeight.set(0)
+		nowPlayingBarStore$.bottomTabBarHeight.set(0)
 	}
 }
 

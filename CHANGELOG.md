@@ -1,5 +1,12 @@
 # 更新日志
 
+## My-BBPlayer 2.12.0 · Windows 与 Android
+
+- 两端都可以从热门歌单和排行榜详情批量导入「我喜欢」、已有个人歌单或新建歌单。自动读取后续页，支持按筛选结果导入、停止匹配、去重和导入数量提示。
+- Windows 在非播放页面点击右下角的播放队列时弹出队列窗口，保留当前页面。可直接切歌，或进入「管理队列」。提交空白搜索时不再弹出警告。
+- Android 底部导航和大屏侧栏精简为「发现」「音乐库」「我的」。设置按钮仅保留在「我的」右上角。「我喜欢」和「新建歌单」并排放在「音乐库 → 歌单」顶部。修复切换页面时播放条下移遮挡导航的问题。
+- Android 发现页移除右上角的搜索类型切换。搜索框默认搜歌曲，「搜歌单」快捷入口保留。
+
 ## My-BBPlayer 2.11.2 · Android 发现与歌单搜索
 
 **[下载 Android ARM64 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.2/My-BBPlayer-2.11.2-android-arm64-v8a.apk)** · [下载 Windows x64 2.11.1](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.1/My-BBPlayer-2.11.1-win-x64.zip)

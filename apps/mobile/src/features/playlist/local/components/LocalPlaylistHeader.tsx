@@ -34,7 +34,7 @@ import toast from '@/utils/toast'
 import { LikedCover } from './LikedCover'
 
 interface PlaylistHeaderProps {
-	likedTab?: boolean
+	isLiked?: boolean
 	playlist: Playlist & { validTrackCount: number }
 	totalDuration?: number
 	onClickPlayAll: () => void
@@ -102,7 +102,7 @@ function buildSubtitlePieces(
  * 播放列表头部组件。
  */
 export const PlaylistHeader = memo(function PlaylistHeader({
-	likedTab,
+	isLiked,
 	playlist,
 	totalDuration,
 	onClickPlayAll,
@@ -194,7 +194,7 @@ export const PlaylistHeader = memo(function PlaylistHeader({
 					sidebar && styles.sidebarHeaderContainer,
 				]}
 			>
-				{likedTab ? (
+				{isLiked ? (
 					<LikedCover size={coverSize} />
 				) : (
 					<CoverWithPlaceHolder

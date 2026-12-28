@@ -79,6 +79,7 @@ import * as schema from '@/lib/db/schema'
 import { useLiveQuery } from '@/lib/db/useLiveQuery'
 import { CustomError } from '@/lib/errors'
 import { playlistService } from '@/lib/services/playlistService'
+import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import type { Track } from '@/types/core/media'
 import { toastAndLogError } from '@/utils/error-handling'
 import * as Haptics from '@/utils/haptics'
@@ -210,11 +211,9 @@ export default function LocalPlaylistPage() {
 export function LocalPlaylistScreen({
 	id,
 	isListReady = true,
-	likedTab = false,
 }: {
 	id: string
 	isListReady?: boolean
-	likedTab?: boolean
 }) {
 	const router = useRouter()
 
@@ -241,12 +240,12 @@ export function LocalPlaylistScreen({
 		playlistMetadata === null
 
 	useEffect(() => {
-		if (!isPlaylistNotFound || likedTab) return
+		if (!isPlaylistNotFound) return
 		toast.error('播放列表不存在或已被删除')
 
 		if (router.canGoBack()) router.back()
 		else router.replace('/(tabs)')
-	}, [isPlaylistNotFound, likedTab, router])
+	}, [isPlaylistNotFound, router])
 
 	if (typeof id !== 'string') return null
 
@@ -262,7 +261,6 @@ export function LocalPlaylistScreen({
 	return (
 		<LocalPlaylistContent
 			id={id}
-			likedTab={likedTab}
 			playlistData={playlistData}
 			fetchNextPagePlaylistData={fetchNextPagePlaylistData}
 			hasNextPagePlaylistData={hasNextPagePlaylistData}
@@ -274,7 +272,6 @@ export function LocalPlaylistScreen({
 
 function LocalPlaylistContent({
 	id,
-	likedTab,
 	playlistData,
 	fetchNextPagePlaylistData,
 	hasNextPagePlaylistData,
@@ -282,7 +279,6 @@ function LocalPlaylistContent({
 	playlistMetadata,
 }: {
 	id: string
-	likedTab: boolean
 	playlistData: PlaylistContentsData
 	fetchNextPagePlaylistData: ReturnType<
 		typeof usePlaylistContentsInfinite
@@ -292,6 +288,7 @@ function LocalPlaylistContent({
 	playlistMetadata: PlaylistMetadata
 }) {
 	const theme = useTheme()
+	const isLiked = isLikedPlaylist(playlistMetadata)
 	const { colors } = theme
 	const [playerPreferenceVisible, setPlayerPreferenceVisible] = useState(false)
 	const [isResolvingSelection, setIsResolvingSelection] = useState(false)
@@ -971,7 +968,7 @@ function LocalPlaylistContent({
 						{ playlistId: Number(id) },
 						{
 							onSuccess: () => {
-								if (!likedTab) router.back()
+								router.back()
 							},
 						},
 					)
@@ -985,7 +982,6 @@ function LocalPlaylistContent({
 		playlistMetadata?.shareRole,
 		bbplayerToken,
 		handledRemoteDeletionRef,
-		likedTab,
 		deletePlaylist,
 		router,
 		pullSharedPlaylist,
@@ -1234,7 +1230,7 @@ function LocalPlaylistContent({
 			})
 		}
 
-		if (!isSharedSubscriber && !likedTab) {
+		if (!isSharedSubscriber && !isLiked) {
 			menu.add({
 				title: '编辑播放列表信息',
 				image: EDIT_ICON,
@@ -1311,7 +1307,7 @@ function LocalPlaylistContent({
 			})
 		}
 
-		if (likedTab) return
+		if (isLiked) return
 		menu.add({
 			title: playlistMetadata.isPinned ? '取消置顶' : '置顶',
 			image: playlistMetadata.isPinned ? UNPIN_ICON : PIN_ICON,
@@ -1342,7 +1338,7 @@ function LocalPlaylistContent({
 
 	const playlistHeader = (
 		<PlaylistHeader
-			likedTab={likedTab}
+			isLiked={isLiked}
 			coverRef={coverRef}
 			playlist={playlistMetadata}
 			totalDuration={playlistMetadata.totalDuration}
@@ -1383,15 +1379,19 @@ function LocalPlaylistContent({
 				elevated
 				style={{ backgroundColor: 'transparent' }}
 			>
-				{!likedTab ? (
-					<Appbar.BackAction onPress={() => router.back()} />
-				) : selectMode ? (
+				{selectMode ? (
 					<Appbar.Action
 						icon='close'
 						accessibilityLabel='退出多选'
 						onPress={exitSelectMode}
 					/>
-				) : null}
+				) : (
+					<Appbar.BackAction
+						onPress={() =>
+							router.canGoBack() ? router.back() : router.replace('/library/0')
+						}
+					/>
+				)}
 				<Appbar.Content
 					title={
 						selectMode

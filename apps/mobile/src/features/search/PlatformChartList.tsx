@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { useIsFocused } from 'expo-router'
 import type { ReactElement } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FlatList, Modal, View } from 'react-native'
 import { Appbar, Text, TouchableRipple, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -23,6 +23,8 @@ import { storage } from '@/utils/mmkv'
 import { addToQueue } from '@/utils/player'
 import { parseDurationString } from '@/utils/time'
 import toast from '@/utils/toast'
+
+import CatalogImport, { type CatalogImportOptions } from './CatalogImport'
 
 function matchedTrack(song: ChartSong, v: BilibiliSearchVideo): BilibiliTrack {
 	const date = new Date(v.senddate * 1000)
@@ -68,6 +70,7 @@ export function MusicResults({
 	isFetching,
 	refresh,
 	collection = false,
+	importOptions,
 	footer,
 	empty = '没有找到匹配的歌曲',
 }: {
@@ -75,6 +78,7 @@ export function MusicResults({
 	isFetching: boolean
 	refresh: () => void
 	collection?: boolean
+	importOptions?: CatalogImportOptions
 	footer?: ReactElement
 	empty?: string
 }) {
@@ -88,6 +92,8 @@ export function MusicResults({
 	const versions = useRef(new Map<string, BilibiliSearchVideo>())
 	const focused = useIsFocused()
 	const [progress, setProgress] = useState('')
+	const [importing, setImporting] = useState(false)
+	const closeImport = useCallback(() => setImporting(false), [])
 
 	const stop = () => {
 		request.current?.abort()
@@ -227,13 +233,33 @@ export function MusicResults({
 
 	return (
 		<>
+			{importing && importOptions && (
+				<CatalogImport
+					{...importOptions}
+					close={closeImport}
+					match={async (song, signal) => {
+						let video = version(song)
+
+						if (!video) {
+							const [first] = await chartCandidates(song, signal)
+
+							if (!first || first.score <= 0 || signal.aborted) return
+							video = first.video
+							versions.current.set(JSON.stringify(song), video)
+						}
+
+						return matchedTrack(song, video)
+					}}
+				/>
+			)}
 			{collection && items.length > 0 && (
 				<View
 					style={{
 						flexDirection: 'row',
 						alignItems: 'center',
-						paddingHorizontal: 16,
-						gap: 10,
+						paddingHorizontal: 12,
+						flexWrap: 'wrap',
+						gap: 6,
 						paddingVertical: 5,
 					}}
 				>
@@ -245,6 +271,7 @@ export function MusicResults({
 					) : (
 						<>
 							<Button
+								compact
 								mode='contained'
 								icon='play'
 								onPress={() => void batch(true)}
@@ -252,12 +279,26 @@ export function MusicResults({
 								播放列表
 							</Button>
 							<Button
+								compact
 								mode='contained-tonal'
 								icon='playlist-plus'
 								onPress={() => void batch(false)}
 							>
 								加入队列
 							</Button>
+							{importOptions && (
+								<Button
+									compact
+									mode='outlined'
+									testID='catalog-import'
+									onPress={() => {
+										stop()
+										setImporting(true)
+									}}
+								>
+									批量导入
+								</Button>
+							)}
 						</>
 					)}
 				</View>

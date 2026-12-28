@@ -43,8 +43,7 @@ test(
 			await selectTab(screen, 'tab-library')
 			await expect(screen.getByTestId('library-tab-local')).toBeVisible()
 			await screen.getByTestId('library-tab-local').tap()
-			await screen.getByTestId('library-playlist-menu').tap()
-			await screen.getByText('新建播放列表', { exact: true }).tap()
+			await screen.getByTestId('library-create-playlist').tap()
 			await screen.getByTestId('create-playlist-title-input').fill(original)
 			submitted = true
 			await screen.getByTestId('create-playlist-confirm-button-label').tap()

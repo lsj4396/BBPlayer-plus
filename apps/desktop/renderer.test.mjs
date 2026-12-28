@@ -167,6 +167,7 @@ for (const playing of [true, false])
 
 		if (playing) await click('#play')
 		await click('#queue')
+		await click('#manageQueue')
 
 		const remove = async () => {
 			await click('.row > button:last-child')
@@ -365,6 +366,7 @@ test('队列中未匹配的歌曲可直接移除，不发起网络匹配', async
 	})
 
 	await click('#queue')
+	await click('#manageQueue')
 	await click(all('.row > button:last-child')[1])
 	await submit({ action: 'remove' })
 	assert.equal(all('.row').length, 1)
@@ -820,7 +822,7 @@ test('平台歌单内搜索自动查找后续页，清空恢复原序，加入�
 	assert.equal(all('.row').length, 1)
 	assert.equal(one('.row b').textContent, '外部3')
 	assert.equal(one('.place').textContent, '03')
-	await click('.playlist-intro .tools button:last-child')
+	await click('.playlist-intro .tools button:nth-child(2)')
 	w.dispatchEvent(new w.Event('beforeunload'))
 	assert.deepEqual(
 		calls.findLast((c) => c[0] === 'flush')[1].queue.map((v) => v.title),
@@ -853,4 +855,207 @@ test('本地歌单按歌手过滤后删除选中项，保留隐藏曲目', async
 		list.items.map((x) => x.title),
 		['曲目1', '曲目3'],
 	)
+})
+
+test('非播放页的队列弹窗保留原页面、滚动位置和搜索词，可切歌或关闭', async (t) => {
+	const { one, all, click, nav, calls } = await start(t, {
+		queue: rows(3),
+		index: 1,
+	})
+
+	await nav('liked')
+	const body = one('#view').firstChild
+	one('#view').scrollTop = 80
+	one('#keyword').value = '保留查询'
+	const before = calls.length
+	await click('#queue')
+	assert.ok(one('#upNext').open)
+	assert.equal(all('#queueList button').length, 3)
+	assert.equal(one('#queueList .active b').textContent, '曲目2')
+	await click('#closeQueue')
+	assert.equal(one('#upNext').open, false)
+	assert.equal(calls.length, before)
+	await click('#queue')
+	await click('#queueList button:last-child')
+	assert.equal(one('#mini b').textContent, '曲目3')
+	assert.equal(one('#view').firstChild, body)
+	assert.equal(one('#view').scrollTop, 80)
+	assert.equal(one('#keyword').value, '保留查询')
+	assert.equal(one('#upNext').open, false)
+	await click('#mini')
+	await click('#queue')
+	assert.ok(one('#upNext').open)
+	assert.ok(one('#manageQueue').hidden)
+})
+
+test('空队列有空态；空字符串和纯空白搜索均不触发校验或请求', async (t) => {
+	const { one, click, search, calls } = await start(t)
+	await click('#queue')
+	assert.match(one('#queueList').textContent, /队列为空/)
+	await click('#closeQueue')
+	const body = one('#view').firstChild
+	const before = calls.length
+
+	for (const kind of ['playlist', 'all']) {
+		one('#searchKind').value = kind
+
+		for (const q of ['', '   ', '　']) {
+			await search(q)
+			assert.ok(one('#search').checkValidity())
+			await click('#search button')
+		}
+	}
+
+	assert.equal(calls.length, before)
+	assert.equal(one('#view').firstChild, body)
+	assert.ok(one('#toast').hidden)
+})
+
+test('热门歌单一键跨页导入我喜欢，跳过不确定版本、重复 BV 和已有曲目，不改变队列', async (t) => {
+	const lists = [{ name: '我喜欢', items: [song(1)] }]
+
+	const { click, submit, one, calls } = await start(
+		t,
+		{ lists },
+		{
+			popular: () => [{ id: 'one', title: '推荐歌单' }],
+			popularTracks: (_s, _id, n) => ({
+				items: (n === 1 ? [1, 2, 3] : [3, 4, 5, 6]).map(outside),
+				more: n === 1,
+				total: 6,
+			}),
+			chartMatches: (s) => {
+				if (s.rank === 4) throw Error('网络异常')
+
+				return [
+					{
+						score: s.rank === 3 ? 0 : 10,
+						track: song(s.rank === 5 ? 2 : s.rank),
+					},
+				]
+			},
+		},
+	)
+
+	await click('#sections button:last-child')
+	await click('.cover-card')
+	await click('#catalogImport')
+	await submit({ index: '0' })
+	assert.deepEqual(
+		lists[0].items.map((track) => track.title),
+		['曲目1', '曲目2', '曲目6'],
+	)
+	assert.equal(one('#likedCount').textContent, '3')
+	assert.match(one('#toast').textContent, /已导入 2 首.*跳过 4 首/)
+	assert.equal(calls.filter((c) => c[0] === 'popularTracks').length, 2)
+	assert.ok(!calls.some((c) => c[0] === 'open'))
+	await click('#catalogImport')
+	await submit({ index: '0' })
+	assert.equal(lists[0].items.length, 3)
+})
+
+test('榜单按筛选结果新建歌单、追加至已有歌单，保留原始顺序', async (t) => {
+	const lists = [
+		{ name: '我喜欢', items: [] },
+		{ name: '通勤', items: [] },
+	]
+
+	const { w, one, click, submit } = await start(
+		t,
+		{ lists },
+		{
+			charts: () => [{ id: 'one', title: '推荐榜' }],
+			chartTracks: () => ({
+				items: [1, 2, 3].map((i) => ({
+					...outside(i),
+					album: i === 2 ? '原版' : 'Live',
+				})),
+				total: 3,
+			}),
+			chartMatches: (s) => [{ score: 10, track: song(s.rank) }],
+		},
+	)
+
+	await tick()
+	await click('.rank-grid button')
+	const field = one('.song-filter')
+	field.value = 'LIVE'
+	field.dispatchEvent(new w.Event('input'))
+	await click('#catalogImport')
+	await submit({ index: 'new' })
+	assert.equal(one('#fields input').value, '推荐榜')
+	await submit({ name: '现场' })
+	assert.equal(lists[2].name, '现场')
+	assert.equal(
+		lists[2].items.map((track) => track.title).join(','),
+		'曲目1,曲目3',
+	)
+	await click('#catalogImport')
+	await submit({ index: '1' })
+	assert.equal(
+		lists[1].items.map((track) => track.title).join(','),
+		'曲目1,曲目3',
+	)
+	assert.equal(lists[0].items.length, 0)
+})
+
+test('批量导入时榜期改变，整批停止且不创建空歌单', async (t) => {
+	const lists = [{ name: '我喜欢', items: [] }]
+
+	const { click, submit, one, calls } = await start(
+		t,
+		{ lists },
+		{
+			charts: () => [{ id: 'one', title: '榜单' }],
+			chartTracks: (_source, _id, page) => ({
+				date: page === 1 ? '第一期' : '第二期',
+				items: [outside(page)],
+				more: page === 1,
+				total: 2,
+			}),
+		},
+	)
+
+	await tick()
+	await click('.rank-grid button')
+	await click('#catalogImport')
+	await submit({ index: 'new' })
+	await submit({ name: '混合榜期' })
+	assert.match(one('#toast').textContent, /导入失败/)
+	assert.equal(one('#catalogImport').textContent, '批量导入')
+	assert.equal(lists.length, 1)
+	assert.ok(!calls.some((c) => c[0] === 'chartMatches'))
+})
+
+test('批量导入可停止，离开页面后迟到的结果也不会写入', async (t) => {
+	let done
+	const lists = [{ name: '我喜欢', items: [] }]
+
+	const { click, submit, nav, one } = await start(
+		t,
+		{ lists },
+		{
+			charts: () => [{ id: 'one', title: '榜单' }],
+			chartTracks: () => ({ items: [outside(1), outside(2)], total: 2 }),
+			chartMatches: (s) =>
+				s.rank === 1
+					? [{ score: 10, track: song(1) }]
+					: new Promise((resolve) => {
+							done = resolve
+						}),
+		},
+	)
+
+	await tick()
+	await click('.rank-grid button')
+
+	for (const action of [() => click('#catalogImport'), () => nav('liked')]) {
+		await click('#catalogImport')
+		await submit({ index: '0' })
+		assert.match(one('#catalogImport').textContent, /停止/)
+		await action()
+		done([{ score: 10, track: song(2) }])
+		await tick()
+		assert.equal(lists[0].items.length, 0)
+	}
 })
