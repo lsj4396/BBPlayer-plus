@@ -1222,3 +1222,22 @@ test('字幕歌词清理首尾音符，按半秒校时并同步跳转', async (t
 	await click('#lyric0')
 	assert.equal(audio.currentTime, 1.5)
 })
+
+test('悬浮歌词独立关闭，更新双行歌词不会覆盖关闭按钮', (t) => {
+	const dom = new JSDOM(read('lyrics.html'), { runScripts: 'outside-only' })
+	const w = dom.window
+	const close = w.close.bind(w)
+	t.after(close)
+	let receive
+	w.player = {
+		onEvent(callback) {
+			receive = callback
+		},
+	}
+	const closed = t.mock.method(w, 'close', () => {})
+	w.eval(read('lyrics.js'))
+	receive('line', '原文\n翻译')
+	assert.equal(w.document.querySelector('#lyrics').textContent, '原文\n翻译')
+	w.document.querySelector('button').click()
+	assert.equal(closed.mock.callCount(), 1)
+})

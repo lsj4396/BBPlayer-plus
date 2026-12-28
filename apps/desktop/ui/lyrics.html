@@ -1,32 +1,83 @@
 <!doctype html>
 <html lang="zh-CN">
-	<meta charset="utf-8" /><meta
-		http-equiv="Content-Security-Policy"
-		content="default-src 'none';script-src 'self';style-src 'unsafe-inline'"
-	/><style>
-		body {
-			margin: 0;
-			-webkit-app-region: drag;
-			color: white;
-			text-align: center;
-			font: bold 25px/1.6 'Microsoft YaHei';
-			text-shadow:
-				0 1px 6px #000,
-				0 0 3px #000;
-		}
-		button {
-			float: right;
-			-webkit-app-region: no-drag;
-			background: #222a;
-			border: none;
-			color: white;
-			font-size: 22px;
-			border-radius: 100%;
-		}
-		div {
-			white-space: pre-line;
-		}</style
-	><button aria-label="关闭">×</button>
-	<div>BBPlayer</div>
-	<script src="lyrics.js"></script>
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none';script-src 'self';style-src 'unsafe-inline'"
+		/>
+		<title>BBPlayer 悬浮歌词</title>
+		<style>
+			body {
+				margin: 0;
+				height: 100vh;
+				display: flex;
+				align-items: center;
+				overflow: hidden;
+				color: white;
+				font:
+					bold 25px/1.5 'Microsoft YaHei',
+					sans-serif;
+			}
+			main {
+				position: relative;
+				flex: 1;
+				min-width: 0;
+				height: calc(100% - 2px);
+				display: grid;
+				align-items: center;
+				background: rgb(18 21 30 / 54%);
+				border: 1px solid rgb(255 255 255 / 24%);
+				border-radius: 16px;
+			}
+			#lyrics {
+				-webkit-app-region: drag;
+				margin: 0 50px;
+				padding: 10px 0;
+				min-height: 38px;
+				min-width: 0;
+				max-height: calc(100vh - 22px);
+				overflow: hidden;
+				overflow-wrap: anywhere;
+				white-space: pre-line;
+				text-align: center;
+				text-shadow: 0 1px 4px #000;
+				user-select: none;
+			}
+			button {
+				-webkit-app-region: no-drag;
+				position: absolute;
+				right: 8px;
+				top: 8px;
+				width: 34px;
+				height: 34px;
+				padding: 0;
+				background: rgb(255 255 255 / 12%);
+				border: none;
+				color: white;
+				font:
+					23px/1 Arial,
+					sans-serif;
+				border-radius: 50%;
+				cursor: pointer;
+			}
+			button:hover,
+			button:focus-visible {
+				background: #c64453;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div id="lyrics">BBPlayer</div>
+			<button
+				type="button"
+				aria-label="关闭悬浮歌词"
+				title="关闭悬浮歌词"
+			>
+				×
+			</button>
+		</main>
+		<script src="lyrics.js"></script>
+	</body>
 </html>

@@ -313,8 +313,6 @@ else {
 			}
 		})
 		ipcMain.handle('player', (e, key, ...args) => {
-			if (e.sender === overlay?.webContents && key === 'float' && !args[0])
-				return actions.float(false)
 			if (!fromMain(e) || !Object.hasOwn(actions, key)) throw Error('未知操作')
 			return actions[key](...args)
 		})
