@@ -1157,6 +1157,44 @@ test('装扮无可用皮肤时提示用户，保留当前主题', async (t) => {
 	assert.ok(w.document.body.classList.contains('themed'))
 })
 
+test('歌词工具栏移入显示，操作后重新计时，静止三秒隐藏', async (t) => {
+	const { click, one, w } = await start(t, { queue: rows(1), index: 0 })
+	await click('#play')
+	await click('[data-pane="歌词"]')
+	const bar = one('.lyric-controls')
+	assert.ok(bar.querySelector('.lyric-actions'))
+	assert.equal(bar.classList.contains('visible'), false)
+
+	const timers = new Map()
+	const schedule = w.setTimeout
+	const cancel = w.clearTimeout
+	w.setTimeout = (callback, ms) => {
+		if (ms !== 3000) return schedule(callback, ms)
+		const id = -timers.size - 1
+		timers.set(id, callback)
+
+		return id
+	}
+
+	w.clearTimeout = (id) => {
+		if (!timers.delete(id)) cancel(id)
+	}
+
+	bar.dispatchEvent(new w.Event('pointerenter'))
+	assert.ok(bar.classList.contains('visible'))
+	const first = [...timers.values()][0]
+	bar.dispatchEvent(new w.Event('pointermove'))
+	assert.equal(timers.size, 1)
+	const hide = [...timers.values()][0]
+	assert.notEqual(first, hide)
+	hide()
+	assert.equal(bar.classList.contains('visible'), false)
+	bar.dispatchEvent(new w.Event('pointermove'))
+	assert.ok(bar.classList.contains('visible'))
+	await click('[data-pane="评论"]')
+	assert.equal(one('.lyric-controls'), null)
+})
+
 test('字幕歌词清理首尾音符，按半秒校时并同步跳转', async (t) => {
 	const { one, click, audio } = await start(
 		t,

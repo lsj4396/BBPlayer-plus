@@ -2539,6 +2539,28 @@ function renderLines(el, data) {
 }
 // 字幕地址有时效，只在当前曲目内复用，切歌后清空。
 let videoSession = {}
+// 保留工具栏占位，避免显隐时正在滚动的歌词跳动。
+function lyricControls(box) {
+	const controls = document.createElement('div')
+	controls.className = 'lyric-controls'
+	let timer
+	const reveal = () => {
+		controls.classList.add('visible')
+		clearTimeout(timer)
+		timer = setTimeout(() => controls.classList.remove('visible'), 3000)
+	}
+	for (const event of [
+		'pointerenter',
+		'pointermove',
+		'pointerdown',
+		'click',
+		'keydown',
+		'wheel',
+	])
+		controls.addEventListener(event, reveal)
+	box.append(controls)
+	return controls
+}
 async function lyricPane(t, box, list, busy, id) {
 	const k = key(t)
 	const session = videoSession
@@ -2748,7 +2770,7 @@ async function panel(name) {
 	const busy = message(list, '加载中…')
 	try {
 		if (name === '歌词') {
-			await lyricPane(t, box, list, busy, id)
+			await lyricPane(t, lyricControls(box), list, busy, id)
 		} else {
 			const more = async (next = 0) => {
 				const result = await call('comments', t.bvid, next)

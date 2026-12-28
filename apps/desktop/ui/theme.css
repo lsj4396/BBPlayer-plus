@@ -1695,6 +1695,20 @@ input[type='range']::-webkit-slider-thumb {
 	}
 }
 
+@media (hover: hover) {
+	.lyric-controls {
+		flex: none;
+		opacity: 0;
+		transition: opacity 0.16s ease;
+	}
+	.lyric-controls.visible,
+	.lyric-controls:has(:focus-visible) {
+		opacity: 1;
+	}
+	.lyric-controls:not(.visible):not(:has(:focus-visible)) > * {
+		pointer-events: none;
+	}
+}
 .expanded #pane .lyric-actions {
 	gap: 6px;
 }
