@@ -1,8 +1,11 @@
 # 更新日志
 
-## 未发布 · 项目更名
+## BBPlayer-plus 2.12.2 · Windows 和 Android
 
-- My-BBPlayer 更名为 BBPlayer-plus，更新仓库链接、Windows 和 Android 的应用名称。沿用桌面数据目录、Android 包名及签名。历史版本和已发布附件保留原名。
+- 歌词页新增 ±0.5 秒快捷校时，按曲目保存偏移，点击歌词跳转时同步校正。
+- B 站字幕作歌词时清理每行首尾音符，保留句中音符。
+
+- My-BBPlayer 更名为 BBPlayer-plus，更新仓库链接，Windows 和 Android 界面统一显示 BBPlayer。沿用桌面数据目录、Android 包名及签名。历史版本和已发布附件保留原名。
 
 ## My-BBPlayer 2.12.1 · Windows · B 站主题
 

@@ -2255,7 +2255,7 @@ function clearPlayback() {
 	audio.load()
 	$('mini').disabled = true
 	$('mini').innerHTML = idleMini
-	$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer-plus</h3>'
+	$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer</h3>'
 	$('ambient').replaceChildren()
 	navigator.mediaSession.metadata = null
 	resetProgress()
@@ -2474,8 +2474,7 @@ setInterval(() => {
 	if (record.seconds % 5 === 0) save()
 }, 1000)
 function syncLine() {
-	const ms =
-		audio.currentTime * 1000 - (subtitle ? 0 : db.offset[key(current)] || 0)
+	const ms = audio.currentTime * 1000 - (db.offset[key(current)] || 0)
 	let i = lines.findLastIndex((l) => l.startTime <= ms)
 	if (subtitle && i >= 0 && ms >= lines[i].endTime) i = -1
 	const line = lines[i],
@@ -2521,7 +2520,7 @@ function renderLines(el, data) {
 			() =>
 				(audio.currentTime = Math.max(
 					0,
-					(l.startTime + (subtitle ? 0 : db.offset[key(current)] || 0)) / 1000,
+					(l.startTime + (db.offset[key(current)] || 0)) / 1000,
 				)),
 			'line',
 		)
@@ -2610,6 +2609,28 @@ async function lyricPane(t, box, list, busy, id) {
 	const status = message(box, '')
 	status.className = 'lyric-source'
 	status.setAttribute('role', 'status')
+	const showOffset = () => {
+		const value = document.createElement('span')
+		value.setAttribute('aria-live', 'polite')
+		const refresh = () => {
+			const ms = db.offset[k] || 0
+			value.textContent = '歌词 ' + (ms > 0 ? '+' : '') + ms / 1000 + ' 秒'
+		}
+		const adjust = (delta) => {
+			if (!active()) return
+			db.offset[k] = (db.offset[k] || 0) + delta
+			refresh()
+			syncLine()
+			save()
+		}
+		refresh()
+		tools(
+			box,
+			button('−0.5 秒', () => adjust(-500)),
+			value,
+			button('+0.5 秒', () => adjust(500)),
+		).classList.add('lyric-offset')
+	}
 	session.shown = null
 	if (!session.selected) {
 		const cached = cachedLyrics(t, db.lyrics[k])
@@ -2641,11 +2662,9 @@ async function lyricPane(t, box, list, busy, id) {
 			status.textContent =
 				(sources[result.data.source] || '自定义歌词') +
 				' · ' +
-				(result.data.matchedTitle || t.title) +
-				' · 延迟 ' +
-				(db.offset[k] || 0) +
-				' ms'
+				(result.data.matchedTitle || t.title)
 			status.title = status.textContent
+			showOffset()
 			return
 		}
 	}
@@ -2663,7 +2682,7 @@ async function lyricPane(t, box, list, busy, id) {
 			if (!track) continue
 			let rows
 			try {
-				rows = subtitleLines(await call('subtitle', track.subtitle_url))
+				rows = subtitleLines(await call('subtitle', track.subtitle_url), true)
 			} catch {
 				if (!active()) return
 				continue
@@ -2678,13 +2697,18 @@ async function lyricPane(t, box, list, busy, id) {
 				' · B 站字幕 · ' +
 				subtitleLabel(track)
 			status.title = status.textContent
+			showOffset()
 			menu.append(
 				button('查找', async () => {
 					const r = await ask('定位字幕', input('关键词', 'term'))
 					const term = r?.term.trim()
 					if (!term || !active()) return
 					const line = rows.find((l) => l.content.includes(term))
-					if (line) audio.currentTime = line.startTime / 1000
+					if (line)
+						audio.currentTime = Math.max(
+							0,
+							(line.startTime + (db.offset[k] || 0)) / 1000,
+						)
 					else toast('未找到匹配字幕')
 				}),
 				button('导出 LRC', () =>
@@ -3090,7 +3114,7 @@ function settings(tab = 0) {
 		)
 	} else {
 		message(
-			group('BBPlayer-plus · Windows ' + appVersion),
+			group('BBPlayer · Windows ' + appVersion),
 			'基于 Roitium 的 BBPlayer 独立维护 · MIT License。关闭窗口后在托盘运行，右键托盘图标退出。',
 		)
 		message(
@@ -3287,7 +3311,7 @@ async function init() {
 	if (db.downloads.length) void reconcileDownloads().catch(toast)
 	if (db.queue.length) await play(db.index, true, false)
 	else {
-		$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer-plus</h3>'
+		$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer</h3>'
 		void panel('歌词')
 	}
 }

@@ -45,7 +45,7 @@ writeFileSync(
 	'dist/package.json',
 	JSON.stringify({
 		name: 'BBPlayerDesktop',
-		productName: 'BBPlayer-plus',
+		productName: 'BBPlayer',
 		version,
 		main: 'main.cjs',
 	}),

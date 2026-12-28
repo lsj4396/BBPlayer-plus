@@ -110,7 +110,7 @@ const getAppName = () => {
 		return 'BBPlayer (Preview)'
 	}
 
-	return IS_FORK ? 'BBPlayer-plus' : 'BBPlayer'
+	return 'BBPlayer'
 }
 
 // oxlint-disable-next-line @typescript-eslint/no-unused-vars

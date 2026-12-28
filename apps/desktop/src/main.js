@@ -326,16 +326,16 @@ else {
 				minWidth: 890,
 				minHeight: 625,
 				icon,
-				title: 'BBPlayer-plus',
+				title: 'BBPlayer',
 			},
 			'index.html',
 		)
 		tray = new Tray(icon)
-		tray.setToolTip('BBPlayer-plus')
+		tray.setToolTip('BBPlayer')
 		tray.on('click', () => main.show())
 		tray.setContextMenu(
 			Menu.buildFromTemplate([
-				{ label: '显示 BBPlayer-plus', click: () => main.show() },
+				{ label: '显示 BBPlayer', click: () => main.show() },
 				...['上一首', '播放 / 暂停', '下一首'].map((label, i) => ({
 					label,
 					click: () => emit('key', i),

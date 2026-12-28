@@ -1156,3 +1156,31 @@ test('装扮无可用皮肤时提示用户，保留当前主题', async (t) => {
 	assert.match(one('.preferences [role=status]').textContent, /没有可应用/)
 	assert.ok(w.document.body.classList.contains('themed'))
 })
+
+test('字幕歌词清理首尾音符，按半秒校时并同步跳转', async (t) => {
+	const { one, click, audio } = await start(
+		t,
+		{ queue: rows(1), index: 0 },
+		{
+			videoText: () => ({ subs: [{ lan: 'zh', subtitle_url: 'test' }] }),
+			subtitle: () => ({
+				body: [
+					{ from: 0, to: 1, content: '🎶 ♪' },
+					{ from: 2, to: 4, content: '♪ ♫ 甲♪乙 🎵' },
+				],
+			}),
+		},
+	)
+
+	await click('#play')
+	await click('[data-pane="歌词"]')
+	assert.equal(one('#lyric0')?.textContent, '甲♪乙')
+	await click('.lyric-offset button:last-child')
+	await click('#lyric0')
+	assert.equal(audio.currentTime, 2.5)
+	await click('.lyric-offset button:first-child')
+	await click('.lyric-offset button:first-child')
+	await click('[data-pane="歌词"]')
+	await click('#lyric0')
+	assert.equal(audio.currentTime, 1.5)
+})

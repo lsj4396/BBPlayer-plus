@@ -23,7 +23,7 @@ try {
     $env:NODE_ENV='production'
     $env:SENTRY_DISABLE_AUTO_UPLOAD='true'
     $env:APP_VARIANT='fork'
-    $env:VERSION_CODE='21200'
+    $env:VERSION_CODE='21202'
     $env:EXPO_NO_TELEMETRY='1'
     $env:ABI_FILTERS='arm64-v8a'
     if (!(Test-Path 'apps/mobile/android/gradlew.bat')) {
@@ -33,7 +33,7 @@ try {
     # 复用旧的 Expo 工程时不会重新生成 app_name，仅更新旧品牌的显示名称。
     $strings = (Resolve-Path -LiteralPath 'apps/mobile/android/app/src/main/res/values/strings.xml').Path
     $old = [IO.File]::ReadAllText($strings)
-    $updated = $old.Replace('<string name="app_name">My-BBPlayer</string>', '<string name="app_name">BBPlayer-plus</string>')
+    $updated = $old -replace '<string name="app_name">(?:My-BBPlayer|BBPlayer-plus)</string>', '<string name="app_name">BBPlayer</string>'
     if ($updated -ne $old) { [IO.File]::WriteAllText($strings, $updated) }
     & .\apps\mobile\android\gradlew.bat -p apps/mobile/android :app:assembleRelease --max-workers=2 -I "$PSScriptRoot/windows-android.gradle" -I "$PSScriptRoot/android-release.gradle" '-Pkotlin.compiler.execution.strategy=in-process' -PreactNativeArchitectures=arm64-v8a --console=plain
     if ($LASTEXITCODE) { throw 'Android build failed' }

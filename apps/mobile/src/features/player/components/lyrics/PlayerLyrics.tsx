@@ -268,9 +268,7 @@ const Lyrics = memo(function Lyrics({
 		setTempOffset((prev) => prev + delta)
 	}
 
-	const handleCloseOffsetMenu = () => {
-		setOffsetMenuVisible(false)
-
+	const saveOffset = (userOffset: number) => {
 		if (!lyrics || !track) return
 
 		requestAnimationFrame(async () => {
@@ -280,7 +278,7 @@ const Lyrics = memo(function Lyrics({
 				...currentLyrics,
 				misc: {
 					...currentLyrics.misc,
-					userOffset: tempOffset,
+					userOffset,
 				},
 			}
 
@@ -298,6 +296,17 @@ const Lyrics = memo(function Lyrics({
 				toastAndLogError('保存歌词偏移量失败', saveResult.error, 'Lyrics')
 			}
 		})
+	}
+
+	const handleCloseOffsetMenu = () => {
+		setOffsetMenuVisible(false)
+		saveOffset(tempOffset)
+	}
+
+	const quickAdjust = (delta: number) => {
+		const next = tempOffset + delta
+		setTempOffset(next)
+		saveOffset(next)
 	}
 
 	const handleEditLyrics = () => {
@@ -506,6 +515,40 @@ const Lyrics = memo(function Lyrics({
 				<Text style={{ textAlign: 'center', color: colors.onSurfaceVariant }}>
 					B 站字幕 · {lyrics.subtitleLabel}
 				</Text>
+			)}
+			{!!lyrics.lrc && !lyrics.errorMessage && (
+				<View
+					style={{
+						flexDirection: 'row',
+						alignItems: 'center',
+						justifyContent: 'center',
+					}}
+				>
+					<Pressable
+						accessibilityRole='button'
+						accessibilityLabel='歌词提前 0.5 秒'
+						onPress={() => quickAdjust(-0.5)}
+					>
+						<Text style={{ padding: 12, color: colors.primary }}>−0.5 秒</Text>
+					</Pressable>
+					<Text
+						style={{
+							minWidth: 90,
+							textAlign: 'center',
+							color: colors.onSurface,
+						}}
+					>
+						歌词 {tempOffset > 0 ? '+' : ''}
+						{tempOffset.toFixed(1)} 秒
+					</Text>
+					<Pressable
+						accessibilityRole='button'
+						accessibilityLabel='歌词延后 0.5 秒'
+						onPress={() => quickAdjust(0.5)}
+					>
+						<Text style={{ padding: 12, color: colors.primary }}>+0.5 秒</Text>
+					</Pressable>
+				</View>
 			)}
 			<View style={styles.lyricsContent}>
 				{showNativeLyrics ? (

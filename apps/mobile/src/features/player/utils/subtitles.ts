@@ -81,7 +81,17 @@ export function selectSubtitle(
 	)
 }
 
-export function subtitleLines(data?: BilibiliSubtitleBody): LyricLine[] {
+export function cleanSubtitleText(text: string) {
+	return text.replace(
+		/^(?:[\s♪♫♬♩🎵🎶]|\uFE0F)+|(?:[\s♪♫♬♩🎵🎶]|\uFE0F)+$/gu,
+		'',
+	)
+}
+
+export function subtitleLines(
+	data?: BilibiliSubtitleBody,
+	forLyrics = false,
+): LyricLine[] {
 	return (data?.body ?? [])
 		.filter(
 			(line) =>
@@ -96,11 +106,14 @@ export function subtitleLines(data?: BilibiliSubtitleBody): LyricLine[] {
 		.map((line) => ({
 			startTime: line.from * 1000,
 			endTime: line.to * 1000,
-			content: line.content.trim(),
+			content: forLyrics
+				? cleanSubtitleText(line.content)
+				: line.content.trim(),
 			translations: [],
 			isDynamic: false,
 			spans: [],
 		}))
+		.filter((line) => line.content)
 }
 
 export interface SubtitleParagraph {

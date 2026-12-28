@@ -60,7 +60,7 @@ export default function AboutSettingsPage() {
 		<View style={[styles.container, { backgroundColor: colors.background }]}>
 			<Appbar.Header>
 				{!split && <Appbar.BackAction onPress={() => router.back()} />}
-				<Appbar.Content title='关于 BBPlayer-plus' />
+				<Appbar.Content title='关于 BBPlayer' />
 			</Appbar.Header>
 			<ScrollView
 				style={styles.scrollView}
@@ -73,7 +73,7 @@ export default function AboutSettingsPage() {
 					mode='flat'
 					style={[styles.hero, { backgroundColor: colors.surfaceVariant }]}
 				>
-					<Text variant='headlineMedium'>BBPlayer-plus</Text>
+					<Text variant='headlineMedium'>BBPlayer</Text>
 					<Text
 						variant='bodyLarge'
 						style={{ color: colors.onSurfaceVariant }}

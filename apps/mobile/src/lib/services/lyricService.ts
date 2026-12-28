@@ -6,6 +6,7 @@ import * as FileSystem from 'expo-file-system'
 import { errAsync, okAsync, Result, ResultAsync } from 'neverthrow'
 
 import {
+	cleanSubtitleText,
 	selectSubtitle,
 	subtitleLabel,
 	subtitleLines,
@@ -256,7 +257,7 @@ class LyricService {
 								})
 
 								if (body.isErr()) continue
-								const lines = subtitleLines(body.value)
+								const lines = subtitleLines(body.value, true)
 
 								if (lines.length)
 									return {
@@ -321,6 +322,13 @@ class LyricService {
 					throw new Error('Invalid lyric format', {
 						cause: new Error('lrc property is not a string'),
 					})
+				}
+
+				if (parsed.subtitleLabel) {
+					parsed.lrc = parsed.lrc.replace(
+						/^(\[\d+:\d+(?:\.\d+)?\])(.*)$/gm,
+						(_, time, text) => time + cleanSubtitleText(text),
+					)
 				}
 
 				return parsed
