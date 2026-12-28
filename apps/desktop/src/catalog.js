@@ -9,6 +9,7 @@ import { qqMusicApi } from '@/lib/api/qqmusic/api'
 import { externalPlaylistService as external } from '@/lib/services/externalPlaylistService'
 import { searchMusicPage } from '@/lib/services/musicSearch'
 import { chartCandidates } from '@/lib/services/platformCharts'
+import { fetchGarbSkinAssetDeclaration } from '@/lib/theme/adapter'
 import { importTitle } from '@/lib/utils/importTitle'
 import { parseExternalPlaylistInfo } from '@/lib/utils/playlistUrlParser'
 import { parseDurationString } from '@/utils/time'
@@ -132,6 +133,31 @@ export async function stream(t, quality) {
 let matching
 let searching
 export const catalog = {
+	async searchSkins(keyword, page) {
+		const data = await unwrap(
+			bili.searchGarbSkins({ keyword, page, pageSize: 10 }),
+		)
+		return {
+			more: data.pn * data.ps < data.total,
+			items: (data.list ?? [])
+				.filter((item) => [0, 6].includes(item.part_id))
+				.map((item) => {
+					const p = item.properties ?? {}
+					return {
+						kind: item.part_id === 0 ? 'collection' : 'suit',
+						name: item.name || '未命名装扮',
+						itemId: item.item_id,
+						actId: Number(p.dlc_act_id) || null,
+						lotteryId: Number(p.dlc_lottery_id) || null,
+						coverUri: p.image_cover || p.image_cover_long || p.fan_share_image,
+					}
+				}),
+		}
+	},
+	async skinVariants(item) {
+		const data = await unwrap(fetchGarbSkinAssetDeclaration(item))
+		return data.skins
+	},
 	cancelSearch() {
 		searching?.abort()
 	},

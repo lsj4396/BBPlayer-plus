@@ -1059,3 +1059,100 @@ test('批量导入可停止，离开页面后迟到的结果也不会写入', as
 		assert.equal(lists[0].items.length, 0)
 	}
 })
+
+const skinImage = 'data:image/png;base64,QUJD'
+
+const skinFixture = {
+	id: 42,
+	name: '星夜',
+	header: skinImage,
+	library: skinImage,
+	accent: '#72bbee',
+}
+
+test('B 站主题可搜索、选择变体并同步导航、页面和播放页，切回默认不改变队列', async (t) => {
+	const { w, one, click, nav, calls, submit } = await start(
+		t,
+		{ queue: rows(2) },
+		{
+			installedSkins: () => [skinFixture],
+			searchSkins: () => ({ items: [{ name: '夜色', kind: 'suit' }] }),
+			skinVariants: () => [{ id: 10, name: '日间' }, skinFixture],
+			installSkin: (item) => item,
+		},
+	)
+
+	await nav('settings')
+	await click('#sections button:nth-child(2)')
+	one('.preferences input').value = '星'
+	one('.preferences').dispatchEvent(new w.Event('submit', { cancelable: true }))
+	await tick()
+	await click('.preferences section:last-child .skin-card button')
+	await submit({ index: '1' })
+	const body = w.document.body
+	assert.equal(body.style.getPropertyValue('--skin-color'), '#72bbee')
+
+	for (const slot of ['header', 'side', 'footer', 'player'])
+		assert.ok(body.style.getPropertyValue('--skin-' + slot).includes(skinImage))
+	await nav('liked')
+	assert.ok(one('#nav [data-section=library] .skin-icon'))
+	await click('#mini')
+	assert.ok(body.matches('.expanded.themed'))
+	await click('#collapse')
+	await nav('settings')
+	await click('#sections button:nth-child(2)')
+	await click('.skin-grid button')
+	assert.ok(!body.classList.contains('themed'))
+	assert.equal(one('.skin-icon'), null)
+	w.dispatchEvent(new w.Event('beforeunload'))
+	const saved = calls.findLast((c) => c[0] === 'flush')[1]
+	assert.equal(saved.skinId, null)
+	assert.equal(saved.queue.length, 2)
+})
+
+test('离线恢复已选主题，删除当前主题时自动还原默认样式', async (t) => {
+	let list = [skinFixture]
+
+	const { w, nav, click, submit, one, calls } = await start(
+		t,
+		{ skinId: 42 },
+		{
+			loadSkin: () => skinFixture,
+			installedSkins: () => list,
+			removeSkin: () => {
+				list = []
+			},
+		},
+	)
+
+	assert.ok(one('.skin-icon'))
+	await nav('settings')
+	await click('#sections button:nth-child(2)')
+	await click('.skin-card:last-child button:last-child')
+	await submit({})
+	assert.equal(one('.skin-icon'), null)
+	assert.ok(!w.document.body.classList.contains('themed'))
+	assert.ok(!calls.some((c) => c[0] === 'searchSkins'))
+})
+
+test('装扮无可用皮肤时提示用户，保留当前主题', async (t) => {
+	const { w, nav, click, one } = await start(
+		t,
+		{ skinId: 42 },
+		{
+			loadSkin: () => skinFixture,
+			installedSkins: () => [skinFixture],
+			searchSkins: () => ({ items: [{ name: '收藏', kind: 'collection' }] }),
+			skinVariants: () => [],
+		},
+	)
+
+	await nav('settings')
+	await click('#sections button:nth-child(2)')
+	one('.preferences input').value = '收藏'
+	one('.preferences').dispatchEvent(new w.Event('submit', { cancelable: true }))
+	await tick()
+	await click('.preferences section:last-child .skin-card button')
+	assert.match(one('.preferences [role=status]').textContent, /没有可应用/)
+	assert.ok(w.document.body.classList.contains('themed'))
+})

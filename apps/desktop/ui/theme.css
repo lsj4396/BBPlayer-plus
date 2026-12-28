@@ -2101,3 +2101,103 @@ footer {
 		background: #222337;
 	}
 }
+
+/* 装扮只覆盖主题变量和资源，关闭后自动还原深浅模式。 */
+body.themed {
+	--green: color-mix(in srgb, var(--skin-color) 56%, #392442);
+	--accent: color-mix(in srgb, var(--skin-color) 42%, #23182a);
+	--wash: color-mix(in srgb, var(--skin-color) 24%, var(--paper));
+	--skin-veil: color-mix(in srgb, var(--canvas) 74%, transparent);
+	--frost: blur(4px);
+	background:
+		linear-gradient(var(--skin-veil), var(--skin-veil)),
+		var(--skin-player) center / cover;
+}
+body.themed.dark {
+	--accent: color-mix(in srgb, var(--skin-color) 65%, white);
+}
+.themed aside {
+	background:
+		linear-gradient(var(--skin-veil), var(--skin-veil)),
+		var(--skin-side) center / cover;
+}
+.themed header,
+.themed:not(.expanded) footer {
+	background:
+		linear-gradient(var(--skin-veil), var(--skin-veil)),
+		var(--skin-header) center / cover;
+}
+.themed:not(.expanded) footer {
+	background-image:
+		linear-gradient(var(--skin-veil), var(--skin-veil)), var(--skin-footer);
+}
+.themed #nav button:has(.skin-icon) svg {
+	display: none;
+}
+.skin-icon {
+	width: 25px;
+	height: 25px;
+	object-fit: contain;
+}
+.themed #nav button[aria-current] .skin-icon {
+	transform: scale(1.15);
+}
+.themed.expanded #ambient {
+	background:
+		linear-gradient(#10111c80, #10111ca8),
+		var(--skin-player) center / cover;
+}
+.themed.expanded #ambient img {
+	opacity: 0.16;
+}
+.themed.expanded #panel,
+.themed.expanded footer {
+	--accent: color-mix(in srgb, var(--skin-color) 65%, white);
+	--green: var(--accent);
+}
+.themed.expanded footer {
+	background:
+		linear-gradient(#10111ccf, #10111ccf),
+		var(--skin-footer) center / cover;
+}
+.themed.expanded #play {
+	background: var(--accent);
+}
+.skin-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+	gap: 10px;
+}
+.skin-card {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px;
+	border-radius: 14px;
+	background: var(--glass);
+}
+.skin-card img {
+	width: 48px;
+	height: 48px;
+	border-radius: 10px;
+	object-fit: cover;
+}
+.skin-card b {
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+.skin-card small {
+	color: var(--mute);
+}
+.skin-card button {
+	margin: 0;
+	padding: 8px 12px;
+}
+.preferences[aria-busy='true'] .skin-card button {
+	opacity: 0.6;
+	pointer-events: none;
+}
+.preferences .tools input[type='search'] {
+	flex: 1;
+	min-width: 100px;
+}

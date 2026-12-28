@@ -16,6 +16,7 @@ import {
 	BrowserWindow,
 	dialog,
 	ipcMain,
+	nativeImage,
 	net,
 	protocol,
 	session,
@@ -28,6 +29,7 @@ import { site, biliSession, fetch, BILIBILI_WEB_USER_AGENT } from './bridge'
 import { catalog, stream } from './catalog'
 import { serveMedia } from './media.mjs'
 import { shared } from './shared'
+import { skinStore } from './skins.mjs'
 import { libraryStore } from './store.mjs'
 import { tagAudio } from './tags'
 
@@ -135,6 +137,7 @@ async function media(request) {
 	return serveMedia(request, item, globalThis.fetch, headers)
 }
 const actions = {
+	...skinStore(join(root, 'skins'), fetch, nativeImage),
 	shared,
 	...catalog,
 	match: (songs, job) =>

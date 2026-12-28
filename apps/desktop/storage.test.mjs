@@ -12,6 +12,7 @@ import { test } from 'node:test'
 
 import { validLibrary } from './src/library.mjs'
 import { serveMedia } from './src/media.mjs'
+import { skinStore } from './src/skins.mjs'
 import { libraryStore } from './src/store.mjs'
 
 function temp(t) {
@@ -137,4 +138,46 @@ test('恢复前的回滚副本含尚未写入磁盘的收藏，重新加载后�
 	assert.deepEqual(store.load(), restored)
 	store.save({ ...restored, volume: 0.3 })
 	assert.deepEqual(JSON.parse(readFileSync(path + '.bak')), previous)
+})
+
+test('主题缓存仅下载 B 站图片，失败时保留已安装文件，支持离线重新加载和删除', async (t) => {
+	const dir = temp(t)
+	const requests = []
+	const pixel = 'data:image/png;base64,QUJD'
+
+	const nativeImage = {
+		createFromBuffer: () => ({
+			isEmpty: () => false,
+			getSize: () => ({ width: 96, height: 96 }),
+			toDataURL: () => pixel,
+		}),
+	}
+
+	const store = skinStore(
+		dir,
+		async (url) => {
+			requests.push(url)
+
+			return new Response('image')
+		},
+		nativeImage,
+	)
+
+	const item = {
+		id: 42,
+		name: '主题',
+		head_bg: 'https://i0.hdslb.com/bfs/garb/item/fixture.png',
+		side_bg: 'https://example.invalid/img.png',
+	}
+
+	await store.installSkin(item)
+	assert.deepEqual(requests, [item.head_bg])
+	await assert.rejects(
+		store.installSkin({ ...item, head_bg: 'file:///temp/image.jpg' }),
+	)
+	assert.equal((await store.loadSkin(42)).header, pixel)
+	assert.equal((await store.installedSkins()).length, 1)
+	await assert.rejects(store.loadSkin('../invalid'))
+	await store.removeSkin(42)
+	assert.deepEqual(await store.installedSkins(), [])
 })

@@ -23,6 +23,7 @@ import {
 	exactLyrics,
 	usableLines,
 } from './lyrics.mjs'
+import { applySkin, themeSettings } from './themes'
 
 const $ = (id) => document.getElementById(id)
 const { call, onEvent } = window.player
@@ -153,6 +154,7 @@ let db = {
 	source: 'auto',
 	mode: 0,
 	dark: matchMedia('(prefers-color-scheme:dark)').matches,
+	skinId: null,
 	normalize: true,
 }
 let user,
@@ -226,7 +228,7 @@ const sections = {
 	settings: [
 		'设置',
 		'M12 3v2m0 14v2M3 12h2m14 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0m4 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
-		['通用', '均衡器', '数据与备份', '关于'].map((label, i) => [
+		['通用', 'B 站主题', '均衡器', '数据与备份', '关于'].map((label, i) => [
 			label,
 			() => settings(i),
 		]),
@@ -2971,6 +2973,10 @@ function settings(tab = 0) {
 				db.dark ? 'dark' : 'light',
 			),
 		)
+		tools(
+			form.lastChild,
+			button('管理 B 站主题', () => settings(1)),
+		)
 		form.onchange = () => {
 			const values = new FormData(form)
 			db.dark = values.get('theme') === 'dark'
@@ -3020,6 +3026,19 @@ function settings(tab = 0) {
 				: '未开启定时暂停',
 		)
 	} else if (tab === 1) {
+		themeSettings({
+			form,
+			group,
+			db,
+			save,
+			call,
+			button,
+			ask,
+			select,
+			esc,
+			toast,
+		})
+	} else if (tab === 2) {
 		const eq = group('八段均衡器')
 		bands.forEach((freq, i) => {
 			const row = document.createElement('label')
@@ -3050,10 +3069,10 @@ function settings(tab = 0) {
 				db.eq = bands.map(() => 0)
 				applySound()
 				save()
-				settings(1)
+				settings(2)
 			}),
 		)
-	} else if (tab === 2) {
+	} else if (tab === 3) {
 		const local = group('本地音乐与备份')
 		tools(
 			local,
@@ -3121,7 +3140,16 @@ async function init() {
 	} catch (error) {
 		toast('音乐库读取失败，已保护原文件。请在设置中恢复备份。')
 	}
+	document.body.classList.toggle('dark', db.dark)
 	buildNav()
+	if (db.skinId) {
+		try {
+			applySkin(await call('loadSkin', db.skinId))
+		} catch {
+			db.skinId = null
+			toast('本机缺少已选主题，已恢复默认主题')
+		}
+	}
 	const focusSearch = setupHistory()
 	$('account').onclick = async () => {
 		if (!user) return call('login')

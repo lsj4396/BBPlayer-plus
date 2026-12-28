@@ -15,6 +15,9 @@ const noop = () => {}
 export const useAppStore = { getState: () => ({}) }
 export default {
 	...useAppStore,
+	debug: noop,
+	warning: noop,
+	error: noop,
 	extend: () => ({ info: noop, debug: noop, warning: noop, error: noop }),
 }
 export function fetch(url, options = {}) {
