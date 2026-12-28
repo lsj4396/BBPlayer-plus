@@ -2084,9 +2084,22 @@ aside {
 .playlist-intro .tools {
 	justify-content: flex-start;
 }
-.load-more {
-	display: block;
-	margin: 18px auto 0;
+.song-pages {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 22px 0 12px;
+}
+.song-pages button {
+	justify-content: center;
+	min-width: 34px;
+	padding: 7px 10px;
+}
+.song-pages [aria-current] {
+	opacity: 1;
+	font-weight: 700;
 }
 footer {
 	padding-inline: clamp(14px, 1.8vw, 30px);
@@ -2249,4 +2262,22 @@ body.themed.dark {
 .preferences .tools input[type='search'] {
 	flex: 1;
 	min-width: 100px;
+}
+
+#view > .song-selection {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	justify-content: flex-start;
+	padding: 10px;
+	background: var(--floating);
+	border-radius: 12px;
+	box-shadow: var(--rim);
+}
+.song-selection[hidden],
+.playlist-intro button[hidden] {
+	display: none;
+}
+.platform-song:has(input:checked) {
+	background: var(--wash);
 }

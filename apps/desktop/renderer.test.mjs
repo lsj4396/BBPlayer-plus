@@ -541,12 +541,10 @@ test('平台歌单详情使用歌曲自己的封面、歌手和队列，分页�
 	await click('[data-source=kugou]')
 	await click('.cover-card')
 	assert.equal(one('.playlist-intro h1').textContent, 'kugou')
-	assert.equal(one('.playlist-intro .primary').textContent, '播放已加载歌曲')
 	assert.equal(one('.row img').src, 'https://a.gtimg.cn/1.jpg')
 	assert.match(all('.row .grow small')[1].textContent, /歌手2/)
 	assert.ok(!calls.some((c) => c[0] === 'chartMatches'))
-	await click('.load-more')
-	assert.equal(one('.load-more'), null)
+	assert.equal(one('.song-pages'), null)
 	assert.equal(one('.playlist-intro .primary').textContent, '播放全部')
 	assert.equal(all('.row').length, 3)
 	assert.deepEqual(
@@ -1356,3 +1354,141 @@ test('标题栏仅保留图标，窗口按钮配色随播放页和主题切换',
 	theme.dispatchEvent(new w.Event('change', { bubbles: true }))
 	assert.equal(contrast(), true)
 })
+
+const catalogFixture = () => [{ id: '42', title: '分页测试' }]
+
+const selectionTracks = (_s, _id, n) => ({
+	items:
+		n === 1
+			? Array.from({ length: 100 }, (_, i) => outside(i + 1))
+			: [outside(101)],
+	total: 101,
+	more: n === 1,
+})
+
+for (const chart of [false, true]) {
+	test(
+		(chart ? '排行榜' : '热门歌单') + '每页 100 首，直接跳页并缓存已读页',
+		async (t) => {
+			const requests = []
+
+			const tracks = (_source, _id, page) => {
+				requests.push(page)
+
+				return {
+					items: Array.from({ length: page === 11 ? 25 : 100 }, (_, i) =>
+						outside((page - 1) * 100 + i + 1),
+					),
+					total: 1025,
+					more: page < 11,
+				}
+			}
+
+			const { click, one, all } = await start(
+				t,
+				{},
+				{
+					charts: catalogFixture,
+					popular: catalogFixture,
+					popularTracks: tracks,
+					chartTracks: tracks,
+				},
+			)
+
+			await tick()
+
+			if (!chart) await click('#sections button:last-child')
+			await click(chart ? '.rank-grid button' : '.cover-card')
+
+			const control = (label) =>
+				all('.song-pages button').find((b) => b.textContent === label)
+
+			assert.equal(all('.platform-song').length, 100)
+			assert.equal(
+				one('#view > .song-pages:last-child').textContent,
+				'上一页123…91011下一页',
+			)
+			assert.ok(control('上一页').disabled)
+			assert.deepEqual(requests, [1])
+			await click(control('11'))
+			assert.equal(all('.platform-song').length, 25)
+			assert.equal(one('.place').textContent, '1001')
+			assert.ok(control('下一页').disabled)
+			assert.deepEqual(requests, [1, 11])
+			await click(control('上一页'))
+			assert.equal(one('.place').textContent, '901')
+			await click(control('下一页'))
+			await click(control('1'))
+			assert.deepEqual(requests, [1, 11, 10])
+			assert.equal(one('.song-pages [aria-current]').textContent, '1')
+		},
+	)
+}
+
+for (const chart of [false, true]) {
+	test(
+		(chart ? '排行榜' : '热门歌单') + '跨页勾选、收藏、加入歌单和队列',
+		async (t) => {
+			const lists = [
+				{ name: '我喜欢', items: [] },
+				{ name: '通勤', items: [] },
+			]
+
+			const { click, one, all, submit, w, calls } = await start(
+				t,
+				{ lists },
+				{
+					charts: catalogFixture,
+					popular: catalogFixture,
+					chartTracks: selectionTracks,
+					popularTracks: selectionTracks,
+					chartMatches: (s) => [
+						{ score: 10, track: song(Number(s.title.slice(2))) },
+					],
+				},
+			)
+
+			await tick()
+
+			if (!chart) await click('#sections button:last-child')
+			await click(chart ? '.rank-grid button' : '.cover-card')
+
+			const press = (label) =>
+				click(
+					all('#view button').find((b) => b.textContent === label && !b.hidden),
+				)
+
+			await press('批量选择')
+			assert.ok(one('.song-selection button:nth-of-type(2)').disabled)
+			await click(all('.platform-song input')[2])
+			await press('下一页')
+			await press('全选本页')
+			assert.equal(one('.song-selection strong').textContent, '已选 2 首')
+			await press('上一页')
+			assert.ok(all('.platform-song input')[2].checked)
+			await press('加入播放队列')
+			w.dispatchEvent(new w.Event('beforeunload'))
+			assert.equal(
+				calls
+					.findLast((c) => c[0] === 'flush')[1]
+					.queue.map((track) => track.title)
+					.join(','),
+				'外部3,外部101',
+			)
+			await press('收藏')
+			await press('收藏')
+			await press('加入歌单')
+			await submit({ index: '1' })
+
+			for (const l of lists)
+				assert.equal(
+					l.items.map((track) => track.title).join(','),
+					'曲目3,曲目101',
+				)
+			await press('清空选择')
+			assert.equal(one('.song-selection strong').textContent, '已选 0 首')
+			await press('退出批量')
+			assert.equal(one('.platform-song input'), null)
+		},
+	)
+}

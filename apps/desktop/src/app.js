@@ -530,28 +530,28 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		'</h1></div>'
 	guardCardCover(intro, collectionIcon)
 	view.append(intro)
-	const songs = []
-	const seen = new Set()
+	const pageSize = 100
+	const chunks = new Map()
 	const pages = new Map()
 	const status = message(intro.lastChild, '正在加载歌曲…')
 	status.setAttribute('role', 'status')
 	const actions = tools(intro.lastChild)
-	let number = 1,
-		total = item.count,
+	let currentPage = 1,
+		total = Number(item.count) || 0,
 		busy = false,
-		hasMore = true,
 		failed = false,
 		stale = false,
-		period
-	let query = '',
+		period,
+		query = '',
 		visible = []
 	const play = button(
 		'播放全部',
 		() => view.querySelector('.platform-song .grow')?.click(),
 		'primary',
 	)
-	const enqueue = button('加入队列', () => {
-		const items = visible.map(virtual)
+	const enqueue = button('加入队列', () => queueSongs(visible))
+	function queueSongs(songs) {
+		const items = songs.map(virtual)
 		db.queue = listQueue(
 			[...db.queue, ...items],
 			current ?? db.queue[db.index] ?? items[0],
@@ -559,46 +559,123 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		)
 		save()
 		toast('已加入队列')
-	})
-	const importButton = button('批量导入', importCollection)
+	}
+	const importButton = button('批量导入', () => importCollection())
 	importButton.id = 'catalogImport'
 	let importing = false
 	let operation = 0
 	play.disabled = enqueue.disabled = importButton.disabled = true
-	actions.append(play, enqueue, importButton)
-	const more = button('加载更多', () => load(), 'load-more')
+	const selected = new Map()
+	let selecting = false
+	const toggle = button('批量选择', () => {
+		selecting = true
+		render()
+	})
+	actions.append(play, enqueue, importButton, toggle)
+	const pager = document.createElement('nav')
+	pager.className = 'song-pages'
+	pager.setAttribute('aria-label', '歌曲分页')
 	const results = document.createElement('div')
 	const filter = songFilter(view, (term) => {
 		if (importing) stopImport()
 		query = term
-		if (query && hasMore && !busy && !failed) void load()
-		render(true)
+		currentPage = 1
+		void load()
 	})
 	if (chart) {
 		filter.placeholder = '榜单内搜索歌曲或歌手'
 		filter.setAttribute('aria-label', filter.placeholder)
 	}
+	const chosen = () => [...selected.values()].sort((a, b) => a.rank - b.rank)
+	const countLabel = document.createElement('strong')
+	countLabel.setAttribute('aria-live', 'polite')
+	const selectPage = button('全选本页', () => {
+		const clear = visible.every((song) => selected.has(song.key))
+		for (const song of visible) {
+			if (clear) selected.delete(song.key)
+			else selected.set(song.key, song)
+		}
+		render()
+	})
+	const toList = button('加入歌单', () => importCollection(chosen()))
+	const collect = button('收藏', () => importCollection(chosen(), true))
+	collect.title = '收藏到我喜欢'
+	const toQueue = button('加入播放队列', () => queueSongs(chosen()))
+	const batch = tools(
+		view,
+		countLabel,
+		selectPage,
+		toList,
+		collect,
+		toQueue,
+		button('清空选择', () => {
+			selected.clear()
+			render()
+		}),
+		button('退出批量', () => {
+			if (importing) stopImport()
+			selecting = false
+			selected.clear()
+			render()
+		}),
+	)
+	batch.classList.add('song-selection')
+	batch.hidden = true
 	view.append(results)
+	function updateSelection() {
+		batch.hidden = !selecting
+		toggle.hidden = selecting
+		toggle.disabled = importing || !visible.length
+		countLabel.textContent = '已选 ' + selected.size + ' 首'
+		selectPage.disabled = !visible.length
+		selectPage.textContent =
+			visible.length && visible.every((song) => selected.has(song.key))
+				? '取消本页全选'
+				: '全选本页'
+		toList.disabled = collect.disabled = importing || !selected.size
+		toQueue.disabled = !selected.size
+	}
+	function checkbox(song) {
+		const box = document.createElement('input')
+		box.type = 'checkbox'
+		box.setAttribute('aria-label', '选择 ' + song.title)
+		box.checked = selected.has(song.key)
+		box.onchange = () => {
+			if (box.checked) selected.set(song.key, song)
+			else selected.delete(song.key)
+			updateSelection()
+		}
+		return box
+	}
 	function stopImport() {
 		operation++
 		importing = false
+		actions.insertBefore(importButton, toggle)
+		importButton.hidden = selecting
 		importButton.textContent = '批量导入'
-		importButton.disabled = !visible.length
+		importButton.disabled = !visible.length || selecting
+		updateSelection()
 	}
-	async function importCollection() {
+	async function importCollection(selection, liked = false) {
 		if (importing) return stopImport()
-		const answer = await ask(
-			'批量导入',
-			'<p>' +
-				(query ? '导入全部筛选结果' : '导入全部歌曲') +
-				'，自动匹配 B 站版本，跳过重复和未匹配曲目。</p>' +
-				select(
-					'目标歌单',
-					'index',
-					{ ...db.lists.map((list) => list.name), new: '＋ 新建歌单' },
-					0,
-				),
-		)
+		const answer = liked
+			? { index: 0 }
+			: await ask(
+					selection ? '加入歌单' : '批量导入',
+					'<p>' +
+						(selection
+							? '导入选中的 ' + selection.length + ' 首歌曲'
+							: query
+								? '导入全部筛选结果'
+								: '导入全部歌曲') +
+						'，自动匹配 B 站版本，跳过重复和未匹配曲目。</p>' +
+						select(
+							'目标歌单',
+							'index',
+							{ ...db.lists.map((list) => list.name), new: '＋ 新建歌单' },
+							0,
+						),
+				)
 		if (!answer || id !== viewId) return
 		let target = db.lists[answer.index]
 		const createNew = answer.index === 'new'
@@ -614,10 +691,16 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		const ticket = ++operation
 		const active = () => ticket === operation && id === viewId
 		importing = true
+		importButton.disabled = false
+		importButton.hidden = false
+		if (selection) batch.append(importButton)
+		updateSelection()
 		try {
 			const result = await prepareCatalogImport({
-				query,
-				readPage,
+				query: selection ? '' : query,
+				readPage: selection
+					? async () => ({ items: selection, more: false })
+					: readPage,
 				active,
 				progress: (text) => {
 					importButton.textContent = text + ' · 停止'
@@ -654,45 +737,120 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 			if (active()) stopImport()
 		}
 	}
-	function render(reset = false) {
-		const start = reset ? 0 : visible.length
+	function renderPager(count) {
+		pager.replaceChildren()
+		pager.remove()
+		if (count <= 1 && !failed) return
+		view.append(pager)
+		function add(label, target) {
+			const active = target === currentPage
+			const control = button(
+				label,
+				() => {
+					currentPage = target
+					view.scrollTop = 0
+					void load()
+				},
+				active ? 'primary' : '',
+			)
+			if (active) control.setAttribute('aria-current', 'page')
+			control.disabled = active || busy || target < 1 || target > count
+			pager.append(control)
+		}
+		if (count > 1) {
+			add('上一页', currentPage - 1)
+			const numbers = new Set([
+				1,
+				2,
+				3,
+				currentPage - 1,
+				currentPage,
+				currentPage + 1,
+				count - 2,
+				count - 1,
+				count,
+			])
+			let previous = 0
+			for (const n of [...numbers].sort((a, b) => a - b)) {
+				if (n < 1 || n > count) continue
+				if (n - previous === 2) add(String(n - 1), n - 1)
+				else if (n - previous > 2) pager.append('…')
+				add(String(n), n)
+				previous = n
+			}
+			add('下一页', currentPage + 1)
+		}
+		if (failed) pager.append(button('重试', () => load()))
+	}
+	function render() {
+		const songs = []
+		const seen = new Set()
+		const first = chunks.get(1)
+		// 整份返回的歌单在本地切页，普通接口直接读取指定页。
+		const local = query || !first?.more || (total > 0 && total <= pageSize)
+		const start = local ? 1 : currentPage
+		let chunk
+		for (let n = start; chunks.has(n); n++) {
+			chunk = chunks.get(n)
+			for (const song of chunk.items) {
+				if (seen.has(song.key)) continue
+				seen.add(song.key)
+				songs.push({ ...song, rank: (start - 1) * pageSize + songs.length + 1 })
+			}
+			if (!local || !chunk.more) break
+		}
 		const matches = matchingTracks(songs, query)
-		if (reset) visible = []
-		visible.push(...matches.slice(start))
+		const offset = (currentPage - start) * pageSize
+		visible = matches.slice(offset, offset + pageSize)
+		const count = local
+			? Math.ceil(matches.length / pageSize)
+			: chunk && !chunk.more
+				? currentPage
+				: Math.max(
+						Math.ceil(total / pageSize),
+						currentPage + Number(!!chunk?.more),
+					)
 		play.disabled = enqueue.disabled = !visible.length
-		if (!importing) importButton.disabled = !visible.length
-		const partial = hasMore || total > songs.length
-		play.textContent = query
-			? '播放结果'
-			: partial
-				? '播放已加载歌曲'
-				: '播放全部'
-		const count =
-			total > songs.length
-				? '已加载 ' + songs.length + ' / ' + total
-				: songs.length
+		if (!importing) importButton.disabled = !visible.length || selecting
+		play.hidden = enqueue.hidden = selecting
+		importButton.hidden = selecting && !importing
+		updateSelection()
+		const knownTotal =
+			total ||
+			(chunk && !chunk.more ? (start - 1) * pageSize + songs.length : 0)
+		const partial = count > 1 || chunk?.more || total > songs.length
+		play.textContent =
+			count > 1
+				? '播放本页'
+				: query
+					? '播放结果'
+					: partial
+						? '播放已加载歌曲'
+						: '播放全部'
 		status.textContent = [
 			stale && '仅缓存',
-			count + ' 首',
-			query && '匹配 ' + visible.length + ' 首',
+			query
+				? '匹配 ' + matches.length + ' 首'
+				: knownTotal && knownTotal + ' 首',
+			count > 1 && '第 ' + currentPage + ' 页',
 			failed
 				? '加载失败，请重试'
 				: busy
 					? '正在加载…'
-					: partial && !hasMore
+					: !query && local && !chunk?.more && total > songs.length
 						? '平台仅返回部分曲目'
-						: '点击歌曲匹配 B 站音源',
+						: selecting
+							? '勾选歌曲，翻页保留选择'
+							: '点击歌曲匹配 B 站音源',
 		]
 			.filter(Boolean)
 			.join(' · ')
-		if (!start) results.replaceChildren()
-		if (visible.length) songRows(visible, start, results)
+		results.replaceChildren()
+		if (visible.length)
+			songRows(visible, 0, results, selecting ? checkbox : null)
 		else if (!busy && !failed)
 			message(results, query ? '未找到匹配歌曲' : '暂无歌曲')
-		more.disabled = busy
-		more.textContent = failed ? '重试' : busy ? '加载中…' : '加载更多'
-		if (hasMore) view.append(more)
-		else more.remove()
+		renderPager(count)
 	}
 	// 展示和导入共享同一页请求，失败时允许重新读取。
 	async function readPage(page) {
@@ -715,39 +873,49 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 			throw error
 		}
 	}
+	function nextRequest() {
+		if (!chunks.has(1)) return 1
+		if (query || (total > 0 && total <= pageSize)) {
+			let n = 1
+			while (chunks.get(n)?.more) n++
+			if (!chunks.has(n)) return n
+		} else if (chunks.get(1).more && !chunks.has(currentPage))
+			return currentPage
+	}
 	async function load() {
-		if (busy || !hasMore) return
-		busy = true
+		if (busy) return render()
 		failed = false
-		more.disabled = true
-		more.textContent = '加载中…'
+		busy = true
 		try {
-			const result = await readPage(number)
-			if (id !== viewId) return
-			if (period && result.date && period !== result.date) {
-				pages.delete(number)
-				throw Error('榜期已变化')
+			let number
+			while ((number = nextRequest()) !== undefined) {
+				render()
+				const result = await readPage(number)
+				if (id !== viewId) return
+				if (period && result.date && period !== result.date) {
+					pages.delete(number)
+					throw Error('榜期已变化')
+				}
+				period ||= result.date
+				total = result.total || total
+				// 部分接口越界后仍返回上一批歌曲，避免搜索无限读取。
+				const previous = chunks.get(number - 1)?.items
+				if (
+					result.more &&
+					previous &&
+					result.items.length === previous.length &&
+					result.items.every((song, i) => song.key === previous[i].key)
+				) {
+					throw Error('平台重复返回上一页')
+				}
+				chunks.set(number, result)
 			}
-			period ||= result.date
-			const start = songs.length
-			for (const song of result.items) {
-				if (seen.has(song.key)) continue
-				seen.add(song.key)
-				songs.push({ ...song, rank: songs.length + 1 })
-			}
-			if (!songs.length) throw Error('暂无歌曲')
-			total = result.total || total
-			hasMore = result.more && songs.length > start
-			number++
 		} catch {
 			failed = true
 		} finally {
 			busy = false
 		}
-		if (id !== viewId) return
-		// 输入关键词后自动继续查询未加载的页，清空或离开页面时停止。
-		if (query && hasMore && !failed) void load()
-		render()
+		if (id === viewId) render()
 	}
 	await load()
 }
@@ -1342,7 +1510,7 @@ async function resolvedTrack(
 	refreshButtons()
 	return track
 }
-function songRows(songs, start = 0, parent = view) {
+function songRows(songs, start = 0, parent = view, checkbox) {
 	for (const song of songs.slice(start)) {
 		const row = document.createElement('div')
 		row.className = 'row platform-song'
@@ -1394,6 +1562,13 @@ function songRows(songs, start = 0, parent = view) {
 			? time(Math.floor(song.duration / 1000))
 			: '—'
 		row.append(info, dur)
+		if (checkbox) {
+			const box = checkbox(song)
+			row.prepend(box)
+			info.onclick = () => box.click()
+			parent.append(row)
+			continue
+		}
 		if (!song.video) row.append(button('选版本', () => choose(true)))
 		const q = quick(virtual(song), false, song)
 		row.append(
