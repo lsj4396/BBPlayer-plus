@@ -6,6 +6,7 @@ import type { SharedValue } from 'react-native-reanimated'
 
 import IconButton from '@/components/common/IconButton'
 import { usePlayerHeaderAnimation } from '@/features/player/hooks/usePlayerHeaderAnimation'
+import { searchTrackTitle } from '@/features/player/utils/searchTrackTitle'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import { useBatchDownloadStatus } from '@/hooks/queries/orpheus'
 
@@ -60,9 +61,17 @@ export function PlayerHeader({
 				</Animated.View>
 				<Animated.View
 					style={[styles.headerTextContainer, titleStyle]}
-					pointerEvents='none'
+					pointerEvents={index === 1 && currentTrack ? 'auto' : 'none'}
 				>
 					<Text
+						testID='player-lyrics-title'
+						accessibilityRole='button'
+						accessibilityHint='搜索当前歌曲'
+						onPress={
+							index === 1 && currentTrack
+								? () => searchTrackTitle(currentTrack.title)
+								: undefined
+						}
 						variant='titleMedium'
 						numberOfLines={1}
 						style={styles.text}

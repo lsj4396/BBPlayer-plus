@@ -1303,3 +1303,32 @@ test('悬浮歌词锁定与遮罩可独立切换，切换后保留歌词', async
 		['lockLyrics', false],
 	])
 })
+
+test('播放页点击歌名按完整标题搜索音乐，保留播放状态和队列', async (t) => {
+	const title = '  示例 & <现场> BV1234567890  '
+
+	const { one, click, calls, audio, w } = await start(
+		t,
+		{ queue: [{ ...song(1), title }, song(2)], index: 0 },
+		{ musicSearch: () => ({ songs: [], users: [], failed: [], more: false }) },
+	)
+
+	one('#searchKind').value = 'playlist'
+	await click('#play')
+	audio.currentTime = 23
+	await click('#mini')
+	assert.ok(w.document.body.classList.contains('expanded'))
+	await click('#trackTitle')
+	assert.equal(w.document.body.classList.contains('expanded'), false)
+	assert.equal(one('#keyword').value, title.trim())
+	assert.equal(one('#searchKind').value, 'music')
+	assert.deepEqual(
+		calls.find(([kind]) => kind === 'musicSearch'),
+		['musicSearch', title.trim(), 'all', 1],
+	)
+	assert.equal(audio.paused, false)
+	assert.equal(audio.currentTime, 23)
+	assert.equal(one('#mini b').textContent, title)
+	await click('#next')
+	assert.equal(one('#mini b').textContent, '曲目2')
+})

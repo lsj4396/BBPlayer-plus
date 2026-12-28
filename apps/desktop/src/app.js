@@ -1676,13 +1676,15 @@ function playlistResults(q, n, id) {
 	updatePager()
 	for (const group of sections) void load(group)
 }
-async function search(q, n = 1, source = 'all') {
+async function search(q, n = 1, source = 'all', literal = false) {
 	q = q.trim()
 	if (!q) return
 	const link =
-		source !== 'playlist' && /BV[a-z0-9]{10}|b23\.tv\/|(?:^|\/)av\d+/i.test(q)
+		!literal &&
+		source !== 'playlist' &&
+		/BV[a-z0-9]{10}|b23\.tv\/|(?:^|\/)av\d+/i.test(q)
 	if (link) source = 'bilibili'
-	page('搜索结果', null, null, search, q, n, source)
+	page('搜索结果', null, null, search, q, n, source, literal)
 	const id = viewId
 	setSearchKind(source === 'playlist' ? 'playlist' : 'music')
 	$('keyword').value = q
@@ -1698,7 +1700,7 @@ async function search(q, n = 1, source = 'all') {
 			...searchNames,
 			playlist: '歌单',
 		})) {
-			const el = button(text, () => search(q, 1, name))
+			const el = button(text, () => search(q, 1, name, literal))
 			el.setAttribute('aria-pressed', String(name === source))
 			filters.append(el)
 		}
@@ -1729,7 +1731,7 @@ async function search(q, n = 1, source = 'all') {
 		]
 			.filter(Boolean)
 			.join(' · ')
-		paginate(n, more, (p) => search(q, p, source))
+		paginate(n, more, (p) => search(q, p, source, literal))
 		if (!songs.length && !users.length)
 			return empty(
 				failed.length
@@ -1737,7 +1739,7 @@ async function search(q, n = 1, source = 'all') {
 					: source === 'up' || source === 'bilibili'
 						? '未找到结果，B 站可能限制匿名搜索，请登录后重试'
 						: '未找到匹配结果',
-				button('重新搜索', () => search(q, n, source)),
+				button('重新搜索', () => search(q, n, source, literal)),
 			)
 		if (users.length) {
 			const grid = cardGrid()
@@ -1749,11 +1751,11 @@ async function search(q, n = 1, source = 'all') {
 		} else songRows(songs)
 	} catch {
 		if (id === viewId) {
-			paginate(n, false, (p) => search(q, p, source))
+			paginate(n, false, (p) => search(q, p, source, literal))
 			status.remove()
 			empty(
 				'搜索失败，请检查网络后重试',
-				button('重试', () => search(q, n, source)),
+				button('重试', () => search(q, n, source, literal)),
 			)
 		}
 	}
@@ -2170,11 +2172,17 @@ function showTrack(t) {
 	$('now').innerHTML =
 		'<button id="sleeve" aria-label="切换播放页">' +
 		art(t) +
-		'</button><h3 title="' +
+		'</button><h3><button id="trackTitle" title="搜索：' +
 		esc(t.title) +
 		'">' +
 		esc(t.title) +
-		'</h3><button id="author"></button><small id="detail"></small><div class="track-actions"><button id="thumb"></button><button id="collect"></button></div>'
+		'</button></h3><button id="author"></button><small id="detail"></small><div class="track-actions"><button id="thumb"></button><button id="collect"></button></div>'
+	$('trackTitle').onclick = () => {
+		if (!t.title?.trim()) return
+		expandPlayer(false)
+		// 歌名中的 BV 号也作为搜索词，避免跳到单个视频。
+		void search(t.title, 1, 'all', true)
+	}
 	$('author').textContent = t.artist || '未知作者'
 	$('author').disabled = !t.artist
 	$('author').onclick = () => {

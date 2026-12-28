@@ -670,7 +670,18 @@ input[type='checkbox'] {
 #panel {
 	display: none;
 }
-#now h3 {
+#trackTitle {
+	background: transparent;
+	padding: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+#trackTitle:hover {
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+#now h3,
+#trackTitle {
 	overflow: hidden;
 	display: -webkit-box;
 	-webkit-line-clamp: 2;

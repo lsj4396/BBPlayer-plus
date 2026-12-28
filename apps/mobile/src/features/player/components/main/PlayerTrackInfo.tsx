@@ -18,6 +18,7 @@ import IconButton from '@/components/common/IconButton'
 import QuickActions from '@/components/common/QuickActions'
 import SkinThumbUpBurst from '@/features/player/components/visuals/SkinThumbUpBurst'
 import { SpectrumVisualizer } from '@/features/player/components/visuals/SpectrumVisualizer'
+import { searchTrackTitle } from '@/features/player/utils/searchTrackTitle'
 import { useThumbUpVideo } from '@/hooks/mutations/bilibili/video'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import { useGetVideoIsThumbUp } from '@/hooks/queries/bilibili/video'
@@ -237,7 +238,11 @@ export function TrackInfo({
 				<View style={styles.trackTitleContainer}>
 					<View style={styles.trackTitleTextContainer}>
 						<TouchableRipple
-							onPress={() => setIsTitleExpanded((expanded) => !expanded)}
+							testID='player-track-title'
+							accessibilityRole='button'
+							accessibilityHint='搜索当前歌曲，长按展开或收起歌名'
+							onPress={() => searchTrackTitle(currentTrack.title)}
+							onLongPress={() => setIsTitleExpanded((expanded) => !expanded)}
 						>
 							<Text
 								variant='titleLarge'
