@@ -80,17 +80,10 @@ function MyPageContent() {
 					compact && { paddingBottom: 4 },
 					{
 						paddingTop: insets.top + 8,
-						// 标题行固定 56dp，与其他 Tab 页标题位置一致。
 						minHeight: insets.top + 8 + 56 + (compact ? 4 : 12),
 					},
 				]}
 			>
-				<Text
-					variant='headlineSmall'
-					style={[styles.bold, { color: headerForegroundColor }]}
-				>
-					我的
-				</Text>
 				<View style={styles.headerActions}>
 					{!hideStarPrompt && (
 						<IconButton
@@ -345,7 +338,7 @@ const styles = StyleSheet.create({
 		paddingBottom: 12,
 		flexDirection: 'row',
 		alignItems: 'center',
-		justifyContent: 'space-between',
+		justifyContent: 'flex-end',
 	},
 	headerActions: { flexDirection: 'row', alignItems: 'center' },
 	content: { paddingHorizontal: 16 },

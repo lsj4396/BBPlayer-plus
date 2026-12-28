@@ -32,6 +32,7 @@ test('游客切换底部标签时，已有的播放条保持在导航栏上方',
 	const create = screen.getByTestId('library-create-playlist')
 	await expect(liked).toBeVisible()
 	await expect(create).toBeVisible()
+	await expect(screen.getByTestId('library-playlist-search')).not.toBeVisible()
 	const left = await liked.boundingBox()
 	const right = await create.boundingBox()
 

@@ -17,7 +17,7 @@ import {
 	ToastAndroid,
 	View,
 } from 'react-native'
-import { Searchbar, Text, useTheme } from 'react-native-paper'
+import { Searchbar, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
@@ -30,7 +30,6 @@ import SearchSuggestions from '@/features/search/SearchSuggestions'
 import { useSearchHistory } from '@/features/search/useSearchHistory'
 import { YearInReviewBanner } from '@/features/yearInReview/YearInReviewBanner'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
-import useSkinForegroundColor from '@/hooks/theme/useSkinForegroundColor'
 import { MAX_WIDTH } from '@/hooks/ui/useResponsiveLayout'
 import { useAppIncomingShare } from '@/hooks/useAppIncomingShare'
 import { markPerfInteractive } from '@/lib/performance'
@@ -45,7 +44,6 @@ function SearchPageContent() {
 	const insets = useSafeAreaInsets()
 	const router = useRouter()
 	const haveTrack = useCurrentTrack()
-	const headerForegroundColor = useSkinForegroundColor()
 	const [searchQuery, setSearchQuery] = useState('')
 	const deferredSearchQuery = useDeferredValue(searchQuery)
 
@@ -240,7 +238,7 @@ function SearchPageContent() {
 			style={[styles.container, { backgroundColor: colors.background }]}
 			behavior={Platform.OS === 'ios' ? 'padding' : undefined}
 		>
-			<SkinAppbarBackground height={insets.top + 100} />
+			<SkinAppbarBackground height={insets.top + 74} />
 			{searchFocused && (
 				<Pressable
 					style={StyleSheet.absoluteFill}
@@ -251,14 +249,9 @@ function SearchPageContent() {
 					focusable={false}
 				/>
 			)}
-			<View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-				<Text style={[styles.title, { color: headerForegroundColor }]}>
-					{searchFocused ? (playlistMode ? '搜歌单' : '搜索') : '发现'}
-				</Text>
-			</View>
 			<View
 				pointerEvents='box-none'
-				style={styles.searchbarContainer}
+				style={[styles.searchbarContainer, { paddingTop: insets.top + 12 }]}
 			>
 				<Searchbar
 					ref={searchBarRef}
@@ -336,18 +329,6 @@ function SearchPageContent() {
 
 const styles = StyleSheet.create({
 	container: { flex: 1 },
-	// 宽屏下标题、搜索框和内容作为一列居中，与搜索结果等单列页面一致。
-	header: {
-		width: '100%',
-		maxWidth: MAX_WIDTH.search,
-		alignSelf: 'center',
-		paddingHorizontal: 16,
-		paddingBottom: 12,
-		flexDirection: 'row',
-		alignItems: 'center',
-		justifyContent: 'space-between',
-	},
-	title: { fontWeight: '800', fontSize: 27, lineHeight: 44 },
 	searchbarContainer: {
 		width: '100%',
 		maxWidth: MAX_WIDTH.search,

@@ -132,13 +132,6 @@ export function LocalPlaylistListSkeleton({
 				</View>
 			</View>
 
-			<View
-				style={[
-					styles.searchBarSkeleton,
-					{ backgroundColor: colors.surfaceVariant },
-				]}
-			/>
-
 			{Array.from({ length: 2 }, (_, index) => (
 				<LibraryListItemSkeleton key={index} />
 			))}

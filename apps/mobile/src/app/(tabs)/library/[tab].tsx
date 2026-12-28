@@ -13,7 +13,6 @@ import FavoriteFolderListComponent from '@/features/library/favorite/FavoriteFol
 import LocalPlaylistListComponent from '@/features/library/local/LocalPlaylistList'
 import MultiPageVideosListComponent from '@/features/library/multipage/MultiPageVideosList'
 import { YearInReviewBanner } from '@/features/yearInReview/YearInReviewBanner'
-import useSkinForegroundColor from '@/hooks/theme/useSkinForegroundColor'
 import { useResponsiveLayout } from '@/hooks/ui/useResponsiveLayout'
 import { markPerfInteractive } from '@/lib/performance'
 
@@ -46,7 +45,6 @@ function LibraryContent() {
 	const { width, fontScale } = useResponsiveLayout()
 	const tabWidth = Math.max(width / routes.length, 80 * fontScale)
 	const colors = useTheme().colors
-	const headerForegroundColor = useSkinForegroundColor()
 	const { tab } = useLocalSearchParams<{ tab: string }>()
 
 	useEffect(() => {
@@ -76,12 +74,6 @@ function LibraryContent() {
 				}}
 			>
 				<View style={[styles.header]}>
-					<Text
-						variant='headlineSmall'
-						style={[styles.title, { color: headerForegroundColor }]}
-					>
-						音乐库
-					</Text>
 					<View style={{ flexDirection: 'row', gap: 6 }}>
 						<Button
 							compact
@@ -201,10 +193,7 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		minHeight: 56,
 		marginHorizontal: 16,
-		justifyContent: 'space-between',
-	},
-	title: {
-		fontWeight: 'bold',
+		justifyContent: 'flex-end',
 	},
 	tabView: {
 		flex: 1,

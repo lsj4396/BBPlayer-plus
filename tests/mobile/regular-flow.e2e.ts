@@ -10,7 +10,6 @@ async function findPlaylist(app: App, screen: Screen, name: string) {
 	await selectTab(screen, 'tab-library')
 	await expect(screen.getByTestId('library-tab-local')).toBeVisible()
 	await screen.getByTestId('library-tab-local').tap()
-	await screen.getByTestId('library-playlist-search').fill(name)
 	const row = screen.getByTestId(/^local-playlist-/).filter({ hasText: name })
 	await expect(
 		row.or(screen.getByTestId('library-playlist-empty')).first(),
@@ -25,7 +24,7 @@ async function deletePlaylist(screen: Screen) {
 	await screen.getByText('删除播放列表', { exact: true }).tap()
 	await expect(screen.getByText('确定要删除此播放列表吗？')).toBeVisible()
 	await screen.getByTestId('alert-confirm-label').tap()
-	await expect(screen.getByTestId('library-playlist-search')).toBeVisible()
+	await expect(screen.getByTestId('library-playlist-menu')).toBeVisible()
 }
 
 test(
@@ -82,7 +81,6 @@ test(
 				screen.getByText(renamed, { exact: true }).first(),
 			).toBeVisible()
 			await deletePlaylist(screen)
-			await screen.getByTestId('library-playlist-search').fill(prefix)
 			await expect(
 				screen.getByTestId(/^local-playlist-/).filter({ hasText: prefix }),
 			).toHaveCount(0)

@@ -1,11 +1,10 @@
 import { Icon } from '@expo/ui'
 import { LegendList } from '@legendapp/list/react-native'
 import { useRouter } from 'expo-router'
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
 import {
 	Icon as PaperIcon,
-	Searchbar,
 	Text,
 	TouchableRipple,
 	useTheme,
@@ -18,10 +17,7 @@ import { useLibraryGrid } from '@/features/library/shared/useLibraryGrid'
 import { LocalPlaylistListSkeleton } from '@/features/library/skeletons/LibraryTabSkeleton'
 import { LikedCover } from '@/features/playlist/local/components/LikedCover'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
-import {
-	usePlaylistLists,
-	useSearchPlaylists,
-} from '@/hooks/queries/db/playlist'
+import { usePlaylistLists } from '@/hooks/queries/db/playlist'
 import useAppStore from '@/hooks/stores/useAppStore'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useMenuActions } from '@/hooks/ui/useMenuActions'
@@ -57,8 +53,6 @@ const LocalPlaylistListComponent = memo(() => {
 	const { columns } = useLibraryGrid()
 	const haveTrack = useCurrentTrack()
 	const [refreshing, setRefreshing] = useState(false)
-	const [searchQuery, setSearchQuery] = useState('')
-	const deferredSearchQuery = useDeferredValue(searchQuery)
 	const openModal = useModalStore((state) => state.open)
 	const hasBilibiliCookie = useAppStore((state) => state.hasBilibiliCookie)
 
@@ -70,7 +64,6 @@ const LocalPlaylistListComponent = memo(() => {
 		isError: playlistsIsError,
 	} = usePlaylistLists()
 
-	const { data: searchResults } = useSearchPlaylists(deferredSearchQuery, true)
 	const liked = allPlaylists?.find(isLikedPlaylist)
 	const likedId = liked?.id
 
@@ -80,10 +73,6 @@ const LocalPlaylistListComponent = memo(() => {
 	)
 
 	const finalPlaylists = useMemo(() => {
-		if (deferredSearchQuery.trim()) {
-			return searchResults?.filter((item) => item.id !== likedId) ?? []
-		}
-
 		if (!hasBilibiliCookie()) return playlists
 
 		return [
@@ -103,13 +92,7 @@ const LocalPlaylistListComponent = memo(() => {
 			},
 			...playlists,
 		] as (Playlist & { isToView?: boolean })[]
-	}, [
-		hasBilibiliCookie,
-		playlists,
-		deferredSearchQuery,
-		searchResults,
-		likedId,
-	])
+	}, [hasBilibiliCookie, playlists])
 
 	const keyExtractor = useCallback((item: Playlist) => item.id.toString(), [])
 
@@ -235,26 +218,12 @@ const LocalPlaylistListComponent = memo(() => {
 					</MenuView>
 				</View>
 			</View>
-			<Searchbar
-				placeholder='搜索播放列表'
-				testID='library-playlist-search'
-				onChangeText={setSearchQuery}
-				value={searchQuery}
-				mode='bar'
-				style={styles.searchbar}
-				inputStyle={styles.searchInput}
-			/>
-			<View
-				style={{
-					flex: 1,
-					opacity: searchQuery !== deferredSearchQuery ? 0.5 : 1,
-				}}
-			>
+			<View style={{ flex: 1 }}>
 				<LegendList
 					numColumns={columns}
 					contentContainerStyle={{ paddingBottom: haveTrack ? 90 : 10 }}
 					showsVerticalScrollIndicator={false}
-					data={finalPlaylists ?? []}
+					data={finalPlaylists}
 					renderItem={renderPlaylistItem}
 					recycleItems
 					refreshControl={
@@ -271,9 +240,7 @@ const LocalPlaylistListComponent = memo(() => {
 							testID='library-playlist-empty'
 							style={styles.emptyList}
 						>
-							{deferredSearchQuery.trim()
-								? '未找到匹配的歌单'
-								: '还没有其他歌单'}
+							还没有其他歌单
 						</Text>
 					}
 				/>
@@ -321,17 +288,6 @@ const styles = StyleSheet.create({
 		flexDirection: 'row',
 		alignItems: 'center',
 	},
-	searchInput: {
-		alignSelf: 'center',
-	},
-	searchbar: {
-		borderRadius: 9999,
-		textAlign: 'center',
-		height: 45,
-		marginBottom: 20,
-		marginTop: 0,
-	},
-
 	emptyList: {
 		textAlign: 'center',
 	},
