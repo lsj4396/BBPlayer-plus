@@ -2255,7 +2255,7 @@ function clearPlayback() {
 	audio.load()
 	$('mini').disabled = true
 	$('mini').innerHTML = idleMini
-	$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer</h3>'
+	$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer-plus</h3>'
 	$('ambient').replaceChildren()
 	navigator.mediaSession.metadata = null
 	resetProgress()
@@ -3078,7 +3078,7 @@ function settings(tab = 0) {
 			local,
 			button('打开本机数据目录', () => call('folder')),
 			button('导出桌面备份', () =>
-				call('write', 'BBPlayer-desktop.json', JSON.stringify(db)),
+				call('write', 'BBPlayer-plus-desktop.json', JSON.stringify(db)),
 			),
 			button('导入桌面备份或歌单', restore),
 		)
@@ -3090,7 +3090,7 @@ function settings(tab = 0) {
 		)
 	} else {
 		message(
-			group('My-BBPlayer · Windows ' + appVersion),
+			group('BBPlayer-plus · Windows ' + appVersion),
 			'基于 Roitium 的 BBPlayer 独立维护 · MIT License。关闭窗口后在托盘运行，右键托盘图标退出。',
 		)
 		message(
@@ -3287,7 +3287,7 @@ async function init() {
 	if (db.downloads.length) void reconcileDownloads().catch(toast)
 	if (db.queue.length) await play(db.index, true, false)
 	else {
-		$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer</h3>'
+		$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer-plus</h3>'
 		void panel('歌词')
 	}
 }

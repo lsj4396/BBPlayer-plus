@@ -60,7 +60,7 @@ export default function AboutSettingsPage() {
 		<View style={[styles.container, { backgroundColor: colors.background }]}>
 			<Appbar.Header>
 				{!split && <Appbar.BackAction onPress={() => router.back()} />}
-				<Appbar.Content title='关于 BBPlayer' />
+				<Appbar.Content title='关于 BBPlayer-plus' />
 			</Appbar.Header>
 			<ScrollView
 				style={styles.scrollView}
@@ -73,12 +73,12 @@ export default function AboutSettingsPage() {
 					mode='flat'
 					style={[styles.hero, { backgroundColor: colors.surfaceVariant }]}
 				>
-					<Text variant='headlineMedium'>BBPlayer</Text>
+					<Text variant='headlineMedium'>BBPlayer-plus</Text>
 					<Text
 						variant='bodyLarge'
 						style={{ color: colors.onSurfaceVariant }}
 					>
-						又一个 Bilibili 音乐播放器
+						基于 BBPlayer 二次开发的开源音乐播放器
 					</Text>
 					<Text
 						variant='bodySmall'
@@ -94,14 +94,14 @@ export default function AboutSettingsPage() {
 								void openExternalLink('https://bbplayer.roitium.com')
 							}
 						>
-							官网
+							原版官网
 						</Button>
 						<Button
 							mode='outlined'
 							icon='github'
 							onPress={() =>
 								void openExternalLink(
-									'https://github.com/bbplayer-app/BBPlayer',
+									'https://github.com/lsj4396/BBPlayer-plus',
 								)
 							}
 						>
@@ -138,7 +138,7 @@ export default function AboutSettingsPage() {
 					<Divider />
 					<List.Item
 						title='项目主页'
-						description='github.com/bbplayer-app/BBPlayer'
+						description='github.com/lsj4396/BBPlayer-plus'
 						left={(props) => (
 							<List.Icon
 								{...props}
@@ -152,12 +152,12 @@ export default function AboutSettingsPage() {
 							/>
 						)}
 						onPress={() =>
-							void openExternalLink('https://github.com/bbplayer-app/BBPlayer')
+							void openExternalLink('https://github.com/lsj4396/BBPlayer-plus')
 						}
 					/>
 					<Divider />
 					<List.Item
-						title='官方网站'
+						title='原版 BBPlayer 官网'
 						description='bbplayer.roitium.com'
 						left={(props) => (
 							<List.Icon

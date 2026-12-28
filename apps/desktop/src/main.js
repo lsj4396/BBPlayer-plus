@@ -45,6 +45,13 @@ protocol.registerSchemesAsPrivileged([
 		},
 	},
 ])
+// 更名后沿用原用户目录，保留音乐库、B 站会话和已安装主题。
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+	const legacy = join(app.getPath('appData'), 'BBPlayer Desktop')
+	mkdirSync(legacy, { recursive: true })
+	app.setPath('userData', legacy)
+	app.setPath('sessionData', legacy)
+}
 const root = app.getPath('userData'),
 	cache = join(root, 'audio'),
 	library = libraryStore(join(root, 'library.json'))
@@ -319,16 +326,16 @@ else {
 				minWidth: 890,
 				minHeight: 625,
 				icon,
-				title: 'BBPlayer',
+				title: 'BBPlayer-plus',
 			},
 			'index.html',
 		)
 		tray = new Tray(icon)
-		tray.setToolTip('BBPlayer')
+		tray.setToolTip('BBPlayer-plus')
 		tray.on('click', () => main.show())
 		tray.setContextMenu(
 			Menu.buildFromTemplate([
-				{ label: '显示 BBPlayer', click: () => main.show() },
+				{ label: '显示 BBPlayer-plus', click: () => main.show() },
 				...['上一首', '播放 / 暂停', '下一首'].map((label, i) => ({
 					label,
 					click: () => emit('key', i),

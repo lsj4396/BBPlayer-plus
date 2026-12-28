@@ -80,10 +80,11 @@ h2 {
 	margin: 10px 0 22px;
 }
 aside h2 {
-	font-size: 22px;
+	white-space: nowrap;
+	font-size: clamp(15px, 1.45vw, 21px);
 	font-weight: 700;
 	letter-spacing: -0.7px;
-	padding-left: 10px;
+	padding-left: 0;
 	height: 80px;
 	margin: 0 0 18px;
 }

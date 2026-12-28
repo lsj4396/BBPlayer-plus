@@ -39,7 +39,7 @@ export function ShareCard({
 				style={StyleSheet.absoluteFill}
 			/>
 			<View style={styles.header}>
-				<Text style={styles.brand}>BBPlayer</Text>
+				<Text style={styles.brand}>BBPlayer-plus</Text>
 				<Text style={styles.brand}>{data.year}</Text>
 			</View>
 			<View style={styles.bigRow}>

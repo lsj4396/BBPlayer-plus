@@ -12,7 +12,7 @@ try {
         [System.Security.Cryptography.RandomNumberGenerator]::Fill($random)
         $env:MY_BBPLAYER_PASSWORD=[Convert]::ToBase64String($random)
         ConvertTo-SecureString $env:MY_BBPLAYER_PASSWORD -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $encrypted
-        & keytool.exe -genkeypair -alias mybbplayer -keystore $env:MY_BBPLAYER_STORE -storetype PKCS12 -storepass:env MY_BBPLAYER_PASSWORD -keyalg RSA -keysize 3072 -validity 10950 -dname 'CN=My-BBPlayer'
+        & keytool.exe -genkeypair -alias mybbplayer -keystore $env:MY_BBPLAYER_STORE -storetype PKCS12 -storepass:env MY_BBPLAYER_PASSWORD -keyalg RSA -keysize 3072 -validity 10950 -dname 'CN=BBPlayer-plus'
         if ($LASTEXITCODE) { throw 'Signing key creation failed' }
     } else {
         $secure=Get-Content -LiteralPath $encrypted | ConvertTo-SecureString
@@ -30,6 +30,11 @@ try {
         pnpm --filter @bbplayer/mobile exec expo prebuild --platform android --no-install
         if ($LASTEXITCODE) { throw 'Prebuild failed' }
     }
+    # 复用旧的 Expo 工程时不会重新生成 app_name，仅更新旧品牌的显示名称。
+    $strings = (Resolve-Path -LiteralPath 'apps/mobile/android/app/src/main/res/values/strings.xml').Path
+    $old = [IO.File]::ReadAllText($strings)
+    $updated = $old.Replace('<string name="app_name">My-BBPlayer</string>', '<string name="app_name">BBPlayer-plus</string>')
+    if ($updated -ne $old) { [IO.File]::WriteAllText($strings, $updated) }
     & .\apps\mobile\android\gradlew.bat -p apps/mobile/android :app:assembleRelease --max-workers=2 -I "$PSScriptRoot/windows-android.gradle" -I "$PSScriptRoot/android-release.gradle" '-Pkotlin.compiler.execution.strategy=in-process' -PreactNativeArchitectures=arm64-v8a --console=plain
     if ($LASTEXITCODE) { throw 'Android build failed' }
 } finally {

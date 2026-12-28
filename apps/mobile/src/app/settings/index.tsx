@@ -175,7 +175,7 @@ export default function SettingsPage() {
 					/>
 					<Divider style={styles.divider} />
 					<List.Item
-						title='关于 BBPlayer'
+						title='关于 BBPlayer-plus'
 						description='版本、项目主页'
 						left={(props) => (
 							<List.Icon

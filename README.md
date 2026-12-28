@@ -1,10 +1,10 @@
-# My-BBPlayer
+# BBPlayer-plus
 
-**[下载最新版本](https://github.com/lsj4396/my-bbplayer/releases/latest) · [历史版本](https://github.com/lsj4396/my-bbplayer/releases) · [反馈问题](https://github.com/lsj4396/my-bbplayer/issues)**
+**[下载最新版本](https://github.com/lsj4396/BBPlayer-plus/releases/latest) · [历史版本](https://github.com/lsj4396/BBPlayer-plus/releases) · [反馈问题](https://github.com/lsj4396/BBPlayer-plus/issues)**
 
-[Windows x64 2.12.1](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.12.1) · [Android ARM64 2.12.0](https://github.com/lsj4396/my-bbplayer/releases/tag/v2.12.0) · [MIT](LICENSE)
+[Windows x64 2.12.1](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.12.1) · [Android ARM64 2.12.0](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.12.0) · [MIT](LICENSE)
 
-My-BBPlayer 是基于 BBPlayer 独立维护的音乐播放器。这个分支把原有的移动端收听体验带到 Windows，在两端统一搜索、收藏和排队操作。你可以通过歌曲名或歌手查找音乐信息，再从可访问的 B 站视频中选择版本。
+**BBPlayer-plus** 是基于 [BBPlayer](https://github.com/bbplayer-app/BBPlayer) 二次开发的开源音乐播放器，支持 Windows 和 Android。你可以搜索歌曲和歌手，浏览 QQ 音乐、酷狗音乐和网易云音乐的排行榜与热门歌单，再从 B 站选择播放版本。两端都支持批量导入歌单、管理收藏和播放队列。
 
 [二次开发新增与改进](#二次开发新增与改进) · [平台能力与限制](#平台能力与限制) · [实际界面](#实际界面) · [开发和构建](#开发和构建)
 
@@ -14,8 +14,10 @@ My-BBPlayer 是基于 BBPlayer 独立维护的音乐播放器。这个分支把�
 
 | 使用环境 | 选择附件 | 安装方式 |
 | --- | --- | --- |
-| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 2.12.1 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.12.1/My-BBPlayer-2.12.1-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-win-x64\BBPlayer.exe`。请保留同目录的运行库、授权文件和 resources。 |
-| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 2.12.0 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.12.0/My-BBPlayer-2.12.0-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
+| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 2.12.1 便携版](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.12.1/My-BBPlayer-2.12.1-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-win-x64\BBPlayer.exe`。请保留同目录的运行库、授权文件和 resources。 |
+| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 2.12.0 APK](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.12.0/My-BBPlayer-2.12.0-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
+
+项目原名 My-BBPlayer。已发布的安装包和历史版本保留发布时的名称，下载后看到旧名称属于正常情况。
 
 Windows 包未做 Authenticode 签名。升级前在系统托盘退出旧版，备份歌单，再将新版解压到新目录。桌面版沿用原有的 BBPlayer Desktop 本机数据目录。Android 使用独立签名和包名 `com.lsj4396.mybbplayer`，可与原版或预览版共存。首次切换请先在旧应用中备份，再在新应用里恢复兼容的数据。后续升级使用同一签名的较新 APK 覆盖安装。请通过本仓库 Releases 更新。
 
@@ -152,11 +154,11 @@ pwsh -NoProfile -File scripts/android-release.ps1 -CreateKey
 
 ## 版本与反馈
 
-[更新日志](CHANGELOG.md)记录 Windows 2.12.1 的主题功能及双端历史版本。[提交问题](https://github.com/lsj4396/my-bbplayer/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
+[更新日志](CHANGELOG.md)记录 Windows 2.12.1 的主题功能及双端历史版本。[提交问题](https://github.com/lsj4396/BBPlayer-plus/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
 
 ## 原项目与致谢
 
-本项目基于 [BBPlayer](https://github.com/bbplayer-app/BBPlayer) 二次开发，感谢原作者 Roitium 和所有贡献者。此分支由 [lsj4396/my-bbplayer](https://github.com/lsj4396/my-bbplayer) 独立维护，版本、下载及问题反馈由本仓库负责。原项目版权声明保留如下。
+本项目基于 [BBPlayer](https://github.com/bbplayer-app/BBPlayer) 二次开发，感谢原作者 Roitium 和所有贡献者。此分支由 [lsj4396/BBPlayer-plus](https://github.com/lsj4396/BBPlayer-plus) 独立维护，版本、下载及问题反馈由本仓库负责。原项目版权声明保留如下。
 
 > Copyright (c) 2025 Roitium.
 

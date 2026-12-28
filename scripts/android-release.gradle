@@ -6,7 +6,7 @@ gradle.beforeProject { project ->
                 def path = System.getenv('MY_BBPLAYER_STORE')
                 def password = System.getenv('MY_BBPLAYER_PASSWORD')
                 if (!path || !password || !new File(path).isFile()) {
-                    throw new GradleException("缺少 My-BBPlayer 本地签名配置")
+                    throw new GradleException("缺少 BBPlayer-plus 本地签名配置")
                 }
                 def signing = android.signingConfigs.create('mybbplayer')
                 signing.storeFile = new File(path)

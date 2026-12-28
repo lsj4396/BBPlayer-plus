@@ -1,4 +1,4 @@
-# BBPlayer Windows 桌面端
+# BBPlayer-plus Windows 桌面端
 
 在仓库根目录使用 Node.js 24 和项目指定的 pnpm 安装依赖并打包。
 
@@ -7,7 +7,7 @@ pnpm install --frozen-lockfile
 pnpm desktop:win
 ```
 
-打包同时生成带版本号的 Windows x64 便携 ZIP。运行 `apps/desktop/out/BBPlayer-win-x64/BBPlayer.exe`，保留同目录的运行库和 resources。首次打包下载 Electron x64 并校验 SHA-256。离线打包可先执行 `pnpm desktop:build`，再执行 `powershell.exe -NoProfile -File apps/desktop/package.ps1 -Archive C:\path\electron-v45.8.2-win32-x64.zip`。
+打包同时生成带版本号的 Windows x64 便携 ZIP。运行 `apps/desktop/out/BBPlayer-plus-win-x64/BBPlayer-plus.exe`，保留同目录的运行库和 resources。首次打包下载 Electron x64 并校验 SHA-256。离线打包可先执行 `pnpm desktop:build`，再执行 `powershell.exe -NoProfile -File apps/desktop/package.ps1 -Archive C:\path\electron-v45.8.2-win32-x64.zip`。
 
 ## 使用
 

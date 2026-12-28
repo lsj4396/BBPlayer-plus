@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发布 · 项目更名
+
+- My-BBPlayer 更名为 BBPlayer-plus，更新仓库链接、Windows 和 Android 的应用名称。沿用桌面数据目录、Android 包名及签名。历史版本和已发布附件保留原名。
+
 ## My-BBPlayer 2.12.1 · Windows · B 站主题
 
 在「设置 → B 站主题」输入名称，搜索装扮或收藏集，点击「添加并应用」。如果包含多款应用皮肤，可以选择其中一款。
@@ -8,11 +12,11 @@
 - 「我的主题」支持离线切换、删除和恢复默认。重启后自动恢复上次的选择。
 - 部分装扮没有可用皮肤。下载失败时保留当前主题。主题图片保存在本机，换设备后需要重新下载。
 
-**[下载 Windows x64 2.12.1 便携版](https://github.com/lsj4396/my-bbplayer/releases/download/v2.12.1/My-BBPlayer-2.12.1-win-x64.zip)**
+**[下载 Windows x64 2.12.1 便携版](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.12.1/My-BBPlayer-2.12.1-win-x64.zip)**
 
 升级前请备份歌单，从系统托盘退出旧版，将 ZIP 完整解压到新目录后运行 `BBPlayer-win-x64\BBPlayer.exe`。Windows 包未做 Authenticode 签名。
 
-**Android 保持 2.12.0**，已安装该版本的用户无需更新。[下载 Android ARM64 2.12.0 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.12.0/My-BBPlayer-2.12.0-android-arm64-v8a.apk)
+**Android 保持 2.12.0**，已安装该版本的用户无需更新。[下载 Android ARM64 2.12.0 APK](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.12.0/My-BBPlayer-2.12.0-android-arm64-v8a.apk)
 
 ## My-BBPlayer 2.12.0 · Windows 与 Android
 
@@ -23,7 +27,7 @@
 
 ## My-BBPlayer 2.11.2 · Android 发现与歌单搜索
 
-**[下载 Android ARM64 APK](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.2/My-BBPlayer-2.11.2-android-arm64-v8a.apk)** · [下载 Windows x64 2.11.1](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.1/My-BBPlayer-2.11.1-win-x64.zip)
+**[下载 Android ARM64 APK](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.11.2/My-BBPlayer-2.11.2-android-arm64-v8a.apk)** · [下载 Windows x64 2.11.1](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.11.1/My-BBPlayer-2.11.1-win-x64.zip)
 
 ### 发现与音乐库
 
@@ -61,7 +65,7 @@ APK SHA-256 `19ddc26074c5902739778545e616ffe44509d04dca00c4ba0d9fcc029da37737`
 
 SHA-256 `1dc17437f2cfe0c252ae1d917b1ef425fb9bca3ef28433200a28f66579e325fe`
 
-本次仅更新 Windows。Android 用户可继续使用 [2.11.0 ARM64 安装包](https://github.com/lsj4396/my-bbplayer/releases/download/v2.11.0/My-BBPlayer-2.11.0-android-arm64-v8a.apk)。
+本次仅更新 Windows。Android 用户可继续使用 [2.11.0 ARM64 安装包](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.11.0/My-BBPlayer-2.11.0-android-arm64-v8a.apk)。
 
 榜单、曲目和封面以平台实际返回为准。外部歌曲的播放取决于能否匹配可用的 B 站视频。
 

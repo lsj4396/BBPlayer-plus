@@ -35,7 +35,7 @@ function WelcomeSlide() {
 				variant='headlineLarge'
 				style={[slideStyles.brand, { color: colors.primary }]}
 			>
-				BBPlayer
+				BBPlayer-plus
 			</Text>
 			<Text
 				variant='bodyLarge'
