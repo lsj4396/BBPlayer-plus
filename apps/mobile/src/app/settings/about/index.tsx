@@ -137,7 +137,7 @@ export default function AboutSettingsPage() {
 					/>
 					<Divider />
 					<List.Item
-						title='项目主页'
+						title='收藏项目'
 						description='github.com/lsj4396/BBPlayer-plus'
 						left={(props) => (
 							<List.Icon

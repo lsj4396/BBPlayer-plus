@@ -13,6 +13,7 @@ import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import { useGetFavoritePlaylists } from '@/hooks/queries/bilibili/favorite'
 import { usePersonalInformation } from '@/hooks/queries/bilibili/user'
 import useAppStore from '@/hooks/stores/useAppStore'
+import { refreshBili, uniqueItems } from '@/lib/utils/refreshBili'
 import type { BilibiliPlaylist } from '@/types/apis/bilibili'
 
 import FavoriteFolderListItem from './FavoriteFolderListItem'
@@ -46,9 +47,7 @@ const FavoriteFolderListComponent = memo(() => {
 	)
 
 	const onRefresh = async () => {
-		setRefreshing(true)
-		await refetch()
-		setRefreshing(false)
+		await refreshBili(refetch, setRefreshing)
 	}
 
 	if (!enable) {
@@ -59,7 +58,7 @@ const FavoriteFolderListComponent = memo(() => {
 		return <FavoriteFolderListSkeleton />
 	}
 
-	if (playlistsIsError) {
+	if (playlistsIsError && !playlists) {
 		return (
 			<DataFetchingError
 				text='加载失败'
@@ -68,7 +67,7 @@ const FavoriteFolderListComponent = memo(() => {
 		)
 	}
 
-	const filteredPlaylists = playlists.filter(
+	const filteredPlaylists = uniqueItems(playlists).filter(
 		(item) => !item.title.startsWith('[mp]'),
 	)
 

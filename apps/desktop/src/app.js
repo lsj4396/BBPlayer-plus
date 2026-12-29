@@ -998,19 +998,11 @@ function listPage(list) {
 							title: '按歌名',
 							artist: '按歌手',
 							reverse: '倒序',
-							...(liked ? {} : { remove: '删除这个歌单' }),
 						},
 						'keep',
 					),
 			)
 			if (!r) return
-			if (r.order === 'remove') {
-				if (list === db.lists[0]) return toast('默认歌单不能删除')
-				if (!(await ask('删除歌单？', esc(list.name)))) return
-				db.lists.splice(db.lists.indexOf(list), 1)
-				save()
-				return playlists()
-			}
 			if (r.name?.trim()) list.name = r.name.trim()
 			if (r.order === 'reverse') list.items.reverse()
 			if (['title', 'artist'].includes(r.order))
@@ -1032,6 +1024,28 @@ function listPage(list) {
 			remote(JSON.stringify({ name: list.name, items: list.items })),
 		),
 	)
+	if (!liked)
+		manage.append(
+			button(
+				'删除歌单',
+				async () => {
+					if (
+						!(await ask(
+							'删除歌单？',
+							'确定删除「' + esc(list.name) + '」？此操作无法撤销。',
+						))
+					)
+						return
+					const index = db.lists.indexOf(list)
+					if (index <= 0) return
+					db.lists.splice(index, 1)
+					save()
+					playlists()
+					toast('已删除歌单')
+				},
+				'danger',
+			),
+		)
 	if (liked && !list.items.length) {
 		empty(
 			'点击歌曲旁的爱心，就能在这里找到它',
@@ -2057,7 +2071,7 @@ async function search(q, n = 1, source = 'all', literal = false) {
 		}
 	}
 }
-async function browse(kind, target, n = 1, title, parent = kind) {
+async function browse(kind, target, n = 1, title, parent = kind, synced) {
 	const tab = ['subs', 'later', 'following', 'fav'].indexOf(
 		parent === 'up' ? 'following' : parent,
 	)
@@ -2082,9 +2096,56 @@ async function browse(kind, target, n = 1, title, parent = kind) {
 			button('登录 B 站', () => $('account').click(), 'primary'),
 		)
 	const status = message(view, '正在加载…')
+	const paged = ['up', 'following'].includes(kind)
+	const batchSize = 40
 	let result
 	try {
-		result = await call('browse', kind, id, n)
+		const load = async (pageNumber, progress) => {
+			const data = new Map()
+			for (let i = pageNumber; ; i++) {
+				if (v !== viewId) throw Error('页面已切换')
+				if (progress) progress.textContent = '同步中 · 第 ' + i + ' 页'
+				const page = await call('browse', kind, id, i, !!progress)
+				const items = Array.isArray(page) ? page : page.items
+				if (!Array.isArray(items)) throw Error('无效列表')
+				const size = data.size
+				for (const item of items)
+					data.set(item.kind ? item.kind + ':' + item.id : key(item), item)
+				if (!page.more) break
+				if (size === data.size) throw Error('重复分页')
+			}
+			return [...data.values()]
+		}
+		result = synced
+			? paged
+				? synced
+				: synced.slice((n - 1) * batchSize, n * batchSize)
+			: await load(n)
+		if (v !== viewId) return
+		const sync = button(
+			'同步',
+			async () => {
+				if (sync.disabled) return
+				sync.disabled = true
+				sync.textContent = '同步中…'
+				try {
+					const fresh = await load(1, sync)
+					if (v !== viewId) return
+					await browse(kind, target, 1, title, parent, fresh)
+					toast(
+						'同步成功 · ' + fresh.length + ' 项' + (paged ? '（首页）' : ''),
+					)
+				} catch {
+					if (v === viewId)
+						toast('同步失败，已保留原数据，请检查网络和登录状态')
+				} finally {
+					sync.disabled = false
+					sync.textContent = '同步'
+				}
+			},
+			'sync-bili',
+		)
+		bar.append(sync)
 	} catch {
 		if (v === viewId) {
 			paginate(n, false, (p) => browse(kind, target, p, title, parent))
@@ -2100,8 +2161,13 @@ async function browse(kind, target, n = 1, title, parent = kind) {
 	}
 	if (v !== viewId) return
 	status.remove()
-	paginate(n, result.length && !['fav', 'later'].includes(kind), (p) =>
-		browse(kind, target, p, title, parent),
+	const snapshot = synced && !paged ? synced : null
+	paginate(
+		n,
+		snapshot
+			? n * batchSize < snapshot.length
+			: result.length && !['fav', 'later'].includes(kind),
+		(p) => browse(kind, target, p, title, parent, snapshot),
 	)
 	if (!result.length) return empty('暂无内容')
 	if (!result[0]?.kind) return showRows(result)
@@ -2465,10 +2531,6 @@ async function confirmCoverDownload(event, t) {
 }
 function showTrack(t) {
 	const mini = $('mini')
-	const heart = $('barHeart')
-	heart.parentElement.hidden = false
-	heart.dataset.item = favoriteKey(t)
-	heart.onclick = () => toggleHeart(t)
 	mini.disabled = false
 	mini.title = document.body.classList.contains('expanded')
 		? '收起播放页'
@@ -2532,7 +2594,7 @@ function showTrack(t) {
 }
 
 let leaveScreensaver
-async function enterScreensaver(event) {
+async function enterScreensaver() {
 	if (
 		leaveScreensaver ||
 		!current ||
@@ -2549,39 +2611,52 @@ async function enterScreensaver(event) {
 		)
 	function leave(input) {
 		if (controller.signal.aborted) return
-		// 全屏切换可能产生坐标未变的合成移动事件。
-		if (
-			input?.type === 'mousemove' &&
-			!input.movementX &&
-			!input.movementY &&
-			input.screenX === event.screenX &&
-			input.screenY === event.screenY
-		)
-			return
 		input?.preventDefault()
 		input?.stopImmediatePropagation()
 		controller.abort()
-		leaveScreensaver = undefined
-		document.body.classList.remove('immersive')
-		if (document.fullscreenElement === stage)
-			void document.exitFullscreen().catch(toast)
-		if (pane !== originalPane) void panel(originalPane)
-		$('sleeve')?.focus({ preventScroll: true })
-		center()
+		const restore = async () => {
+			document.body.classList.remove('immersive')
+			if (document.fullscreenElement === stage)
+				await document.exitFullscreen().catch(toast)
+			if (pane !== originalPane) void panel(originalPane)
+			$('sleeve')?.focus({ preventScroll: true })
+			center()
+			leaveScreensaver = undefined
+		}
+		void fade(restore)
 	}
-
+	// 用同一块遮罩包住原生全屏切换和歌词重新定位，保持播放器节点不变。
+	async function fade(change) {
+		if (
+			!stage.animate ||
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches
+		)
+			return change()
+		const mask = document.createElement('div')
+		mask.className = 'stage-curtain'
+		stage.append(mask)
+		try {
+			await mask.animate([{ opacity: 0 }, { opacity: 1 }], {
+				duration: 135,
+				easing: 'ease-out',
+			}).finished
+			await change()
+			await new Promise((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(resolve)),
+			)
+			await mask.animate([{ opacity: 1 }, { opacity: 0 }], {
+				duration: 200,
+				easing: 'ease-in-out',
+			}).finished
+		} finally {
+			mask.remove()
+		}
+	}
 	leaveScreensaver = leave
-	document.body.classList.add('immersive')
 	// 在封面 click 的捕获阶段之后注册，进入的那次点击不会触发退出。
-	for (const type of [
-		'mousemove',
-		'pointerdown',
-		'wheel',
-		'click',
-		'contextmenu',
-		'keydown',
-	])
+	for (const type of ['pointerdown', 'click', 'contextmenu', 'keydown'])
 		window.addEventListener(type, leave, capture)
+	window.addEventListener('wheel', (e) => e.preventDefault(), capture)
 	document.addEventListener(
 		'fullscreenchange',
 		() => {
@@ -2590,9 +2665,13 @@ async function enterScreensaver(event) {
 		},
 		capture,
 	)
-	if (pane !== '歌词') void panel('歌词')
 	try {
-		await stage.requestFullscreen({ navigationUI: 'hide' })
+		await fade(async () => {
+			if (controller.signal.aborted) return
+			document.body.classList.add('immersive')
+			if (pane !== '歌词') void panel('歌词')
+			await stage.requestFullscreen({ navigationUI: 'hide' })
+		})
 		if (
 			controller.signal.aborted &&
 			!leaveScreensaver &&
@@ -2700,8 +2779,6 @@ const idleMini = $('mini').innerHTML
 function clearPlayback(resetHistory = true) {
 	leaveScreensaver?.()
 	if (resetHistory) shuffleHistory.length = 0
-	$('barHeart').parentElement.hidden = true
-	$('barHeart').onclick = null
 	requestId++
 	if (current && document.body.classList.contains('expanded'))
 		expandPlayer(false)
@@ -3571,6 +3648,7 @@ function settings(tab = 0) {
 		tools(
 			form.lastChild,
 			button('管理 B 站主题', () => settings(1)),
+			button('收藏项目', () => call('project')),
 		)
 		form.onchange = () => {
 			const values = new FormData(form)

@@ -160,7 +160,31 @@ class OrpheusMusicService : MediaLibraryService() {
         }
     }
 
+    private var heartId: String? = null
+    private var liked = false
+
+    private fun heartButton(): CommandButton {
+        val enabled = heartId != null && heartId == mediaSession?.player?.currentMediaItem?.mediaId
+        val filled = enabled && liked
+        return CommandButton.Builder(if (filled) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+            .setSessionCommand(SessionCommand(CustomCommands.CMD_TOGGLE_HEART, Bundle.EMPTY))
+            .setDisplayName(if (filled) "取消收藏" else "加入我喜欢")
+            .setEnabled(enabled)
+            .build()
+    }
+
+    fun updateHeart(id: String?, value: Boolean) {
+        serviceHandler.post {
+            val session = mediaSession ?: return@post
+            if (id != null && id != session.player.currentMediaItem?.mediaId) return@post
+            heartId = id
+            liked = value
+            session.setMediaButtonPreferences(listOf(heartButton()))
+        }
+    }
+
     companion object {
+        @Volatile var onHeart: ((String) -> Unit)? = null
         private const val RESUME_SAVE_INTERVAL_MS = 5000L
         private const val STREAM_MISMATCH_RECOVERY_COOLDOWN_MS = 60_000L
 
@@ -303,6 +327,8 @@ class OrpheusMusicService : MediaLibraryService() {
                         .setEnabled(playerCommands.contains(Player.COMMAND_SEEK_TO_NEXT))
                         .build()
                 )
+
+                builder.add(heartButton())
 
                 // Repeat Mode Toggle
                 val repeatIcon = when (player.repeatMode) {
@@ -969,6 +995,7 @@ class OrpheusMusicService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
             val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                .add(SessionCommand(CustomCommands.CMD_TOGGLE_HEART, Bundle.EMPTY))
                 .add(SessionCommand(CustomCommands.CMD_TOGGLE_REPEAT_MODE, Bundle.EMPTY))
                 .build()
 
@@ -984,6 +1011,11 @@ class OrpheusMusicService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle
         ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == CustomCommands.CMD_TOGGLE_HEART) {
+                val id = session.player.currentMediaItem?.mediaId
+                if (id != null && id == heartId) onHeart?.invoke(id)
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             if (customCommand.customAction == CustomCommands.CMD_TOGGLE_REPEAT_MODE) {
                 val player = session.player
                 val newMode = when (player.repeatMode) {
@@ -1244,6 +1276,7 @@ class OrpheusMusicService : MediaLibraryService() {
                 mediaItem: androidx.media3.common.MediaItem?,
                 rawReason: Int
             ) {
+                if (mediaItem?.mediaId != heartId) updateHeart(null, false)
                 if (mediaItem == null) {
                     shuffleManager.history.clear()
                 } else if (player?.shuffleModeEnabled == true && player?.isPlaying == true) {

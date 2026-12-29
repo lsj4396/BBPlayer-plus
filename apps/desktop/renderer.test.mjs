@@ -633,10 +633,12 @@ test('订阅合集缺失或失效封面使用默认图标，仍可打开', async
 	assert.ok(broken.querySelector('.collection-icon'))
 	assert.equal(ok.querySelector('img').src, 'https://i.hdslb.com/3.jpg')
 	await click(broken)
-	assert.deepEqual(
-		calls.findLast((c) => c[0] === 'browse'),
-		['browse', 'folder', 2, 1],
-	)
+	assert.deepEqual(calls.findLast((c) => c[0] === 'browse').slice(0, 4), [
+		'browse',
+		'folder',
+		2,
+		1,
+	])
 })
 
 test('历史关键词按输入过滤、高亮与转义，键盘选取和关闭不误触搜索', async (t) => {
@@ -1337,7 +1339,7 @@ test('播放页点击歌名按完整标题搜索音乐，保留播放状态和�
 	assert.equal(one('#mini b').textContent, '曲目2')
 })
 
-test('标题栏仅保留图标，窗口按钮配色随播放页和主题切换', async (t) => {
+test('标题栏不显示图标，窗口按钮配色随播放页和主题切换', async (t) => {
 	const { one, click, calls, nav, w } = await start(t, {
 		queue: rows(1),
 		dark: false,
@@ -1346,7 +1348,7 @@ test('标题栏仅保留图标，窗口按钮配色随播放页和主题切换',
 	const contrast = () => calls.findLast(([name]) => name === 'titleContrast')[1]
 
 	assert.equal(one('#window-title').textContent.trim(), '')
-	assert.ok(one('#window-title img'))
+	assert.equal(one('#window-title img'), null)
 	assert.equal(one('aside h2').textContent.trim(), 'BBPlayer')
 	assert.equal(one('header #window-title'), null)
 	assert.equal(contrast(), false)
@@ -1683,7 +1685,7 @@ test('底栏切换在线音质保留进度和暂停状态，离线曲目只修�
 	assert.match(one('#quality').title, /Hi-Res.*离线/)
 })
 
-test('外链播放后底栏、播放页和我喜欢共用原曲标识，取消再收藏头插且不重复', async (t) => {
+test('外链播放后播放页和我喜欢共用原曲标识，取消再收藏头插且不重复', async (t) => {
 	const imported = {
 		title: '外部1',
 		song: { ...outside(1), key: 'external::1' },
@@ -1700,18 +1702,20 @@ test('外链播放后底栏、播放页和我喜欢共用原曲标识，取消�
 	await nav('liked')
 	await click(all('.row button.grow')[1])
 
-	const hearts = () =>
-		['#barHeart', '#now [data-action=heart]'].map((selector) =>
-			one(selector).getAttribute('aria-pressed'),
-		)
+	assert.equal(one('#barHeart'), null)
 
-	assert.deepEqual(hearts(), ['true', 'true'])
-	await click('#barHeart')
-	assert.deepEqual(hearts(), ['false', 'false'])
+	const heart = () =>
+		one('#now [data-action=heart]').getAttribute('aria-pressed')
+
+	await click('#mini')
+	assert.equal(heart(), 'true')
+	await click('#now [data-action=heart]')
+	assert.equal(heart(), 'false')
+	await click('#collapse')
 	assert.equal(all('.row').length, 2)
 	await click('#mini')
 	await click('#now [data-action=heart]')
-	assert.deepEqual(hearts(), ['true', 'true'])
+	assert.equal(heart(), 'true')
 	assert.deepEqual(
 		lists[0].items.map((x) => x.title),
 		['外部1', '曲目2', '曲目3'],
@@ -1719,7 +1723,7 @@ test('外链播放后底栏、播放页和我喜欢共用原曲标识，取消�
 	assert.equal(lists[0].items[0].song.key, imported.song.key)
 	await click('#collapse')
 	await click('.row [data-action=heart]')
-	assert.deepEqual(hearts(), ['false', 'false'])
+	assert.equal(heart(), 'false')
 })
 
 test('随机播放 A → C → B 连续回退，历史耗尽不随机，切换到顺序后恢复原逻辑', async (t) => {
@@ -1816,20 +1820,22 @@ test('Windows 封面单击进入全屏歌词，同次点击不退出，鼠标键
 
 	for (const event of [
 		new w.KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }),
-		new w.MouseEvent('mousemove', { screenX: 22 }),
+		new w.MouseEvent('click'),
 		new w.Event('pointerdown'),
-		new w.Event('wheel'),
+		new w.MouseEvent('contextmenu'),
 	]) {
 		await click('#sleeve')
 		assert.equal(doc.fullscreenElement, stage)
 		assert.ok(doc.body.classList.contains('immersive'))
 		one('#sleeve').dispatchEvent(
-			new w.MouseEvent('mousemove', { bubbles: true }),
+			new w.MouseEvent('mousemove', { bubbles: true, screenX: 22 }),
 		)
+		w.dispatchEvent(new w.Event('wheel'))
 		assert.ok(doc.body.classList.contains('immersive'))
 		await new Promise((resolve) => w.setTimeout(resolve, 130))
 		assert.ok(one('#lyric1.active'))
 		w.dispatchEvent(event)
+		await tick()
 		assert.equal(doc.fullscreenElement, null)
 		assert.ok(
 			doc.body.classList.contains('expanded') &&
@@ -1890,4 +1896,97 @@ test('设置的数据保存位置可更改及恢复默认，开始前保存最�
 	assert.equal(calls.at(-1)[0], 'changeDataLocation')
 	await click('#resetData')
 	assert.match(one('#dataPath').textContent, /旧目录/)
+})
+
+test('同步按远端列表替换、去重，失败保留当前列表', async (t) => {
+	let result = [{ kind: 'season', id: 1, title: '旧' }]
+
+	const { nav, click, one, all } = await start(
+		t,
+		{},
+		{
+			account: () => ({ mid: 1, name: '测试' }),
+			browse: () => {
+				if (!result) throw Error('网络断开')
+
+				return result
+			},
+		},
+	)
+
+	await nav('bili')
+	result = null
+	await click('.sync-bili')
+	assert.equal(one('.cover-card b').textContent, '旧')
+	assert.equal(one('.sync-bili').disabled, false)
+	result = Array.from({ length: 2 }, () => ({
+		kind: 'season',
+		id: 2,
+		title: '新',
+	}))
+	await click('.sync-bili')
+	assert.deepEqual(
+		all('.cover-card b').map((b) => b.textContent),
+		['新'],
+	)
+	result = []
+	await click('.sync-bili')
+	assert.equal(one('.cover-card'), null)
+})
+
+test('歌单删除需二次确认，取消保留，内置我喜欢无删除按钮', async (t) => {
+	const lists = [
+		{ name: '我喜欢', items: [] },
+		{ name: '临时', items: [song(1)] },
+	]
+
+	const { nav, click, one, submit } = await start(t, { lists })
+
+	await nav('liked')
+	assert.equal(one('button.danger'), null)
+	await nav('mine')
+	await click('.cover-card')
+	await click('button.danger')
+	one('dialog[open]').close('cancel')
+	await tick()
+	assert.equal(lists.length, 2)
+	await click('button.danger')
+	await submit({})
+	assert.equal(one('.cover-card'), null)
+	assert.deepEqual(
+		lists.map((l) => l.name),
+		['我喜欢'],
+	)
+})
+
+const season = (id) => ({ id, title: String(id), kind: 'season' })
+
+test('订阅同步跨页去重，第二页失败不提交第一页', async (t) => {
+	let fail = true
+
+	const { nav, click, all } = await start(
+		t,
+		{},
+		{
+			account: () => ({ mid: 1 }),
+			browse: (_kind, _id, n, sync) => {
+				if (!sync) return [season(9)]
+
+				if (n === 1) return { items: [season(1)], more: true }
+
+				if (fail) throw Error('断网')
+
+				return { items: [season(1), season(2)], more: false }
+			},
+		},
+	)
+
+	const titles = () => all('.cover-card b').map((x) => x.textContent)
+
+	await nav('bili')
+	await click('.sync-bili')
+	assert.deepEqual(titles(), ['9'])
+	fail = false
+	await click('.sync-bili')
+	assert.deepEqual(titles(), ['1', '2'])
 })

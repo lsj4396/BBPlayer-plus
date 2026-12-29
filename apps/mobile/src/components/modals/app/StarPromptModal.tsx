@@ -8,7 +8,7 @@ import useAppStore from '@/hooks/stores/useAppStore'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import toast from '@/utils/toast'
 
-export const GITHUB_REPO_URL = 'https://github.com/bbplayer-app/BBPlayer'
+export const GITHUB_REPO_URL = 'https://github.com/lsj4396/BBPlayer-plus'
 
 export default function StarPromptModal() {
 	const close = useModalStore((state) => state.close)
@@ -46,7 +46,7 @@ export default function StarPromptModal() {
 				<Button onPress={handleDontShowAgain}>不再显示</Button>
 				<View style={styles.rightActionsContainer}>
 					<Button onPress={handleClose}>取消</Button>
-					<Button onPress={() => void handleGoStar()}>去 star</Button>
+					<Button onPress={() => void handleGoStar()}>收藏项目</Button>
 				</View>
 			</Dialog.Actions>
 		</>

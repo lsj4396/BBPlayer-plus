@@ -28,6 +28,7 @@ import { useMenuActions } from '@/hooks/ui/useMenuActions'
 import { usePlaylistBackgroundColor } from '@/hooks/ui/usePlaylistBackgroundColor'
 import { bv2av } from '@/lib/api/bilibili/utils'
 import { syncFacade } from '@/lib/facades/syncBilibiliPlaylist'
+import { refreshBili, uniqueItems } from '@/lib/utils/refreshBili'
 import type { BilibiliToViewVideoList } from '@/types/apis/bilibili'
 import type { BilibiliTrack, Track } from '@/types/core/media'
 import { toastAndLogError } from '@/utils/error-handling'
@@ -122,7 +123,9 @@ export default function ToViewPage() {
 			return []
 		}
 
-		return rawToViewData.list.map((item) => mapApiItemToTrack(item))
+		return uniqueItems(
+			rawToViewData.list.map((item) => mapApiItemToTrack(item)),
+		)
 	}, [rawToViewData])
 
 	const { playTrack } = useRemotePlaylist()
@@ -211,7 +214,7 @@ export default function ToViewPage() {
 		return <PlaylistPageSkeleton animate={isListReady} />
 	}
 
-	if (isToViewDataError) {
+	if (isToViewDataError && !rawToViewData) {
 		return <PlaylistError text='加载失败' />
 	}
 
@@ -310,9 +313,7 @@ export default function ToViewPage() {
 							<RefreshControl
 								refreshing={refreshing}
 								onRefresh={async () => {
-									setRefreshing(true)
-									await refetch()
-									setRefreshing(false)
+									await refreshBili(refetch, setRefreshing)
 								}}
 								colors={[colors.primary]}
 								progressViewOffset={50}

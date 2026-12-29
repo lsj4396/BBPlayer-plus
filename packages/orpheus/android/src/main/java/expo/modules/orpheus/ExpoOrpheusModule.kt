@@ -311,6 +311,7 @@ class ExpoOrpheusModule : Module() {
         Name("Orpheus")
 
         Events(
+            "onNotificationHeart",
             "onPlaybackStateChanged",
             "onPlayerError",
             "onPositionUpdate",
@@ -335,7 +336,12 @@ class ExpoOrpheusModule : Module() {
             directoryPickerLauncher = registerForActivityResult(DirectoryPickerContract())
         }
 
+        Function("setNotificationHeart") { id: String?, liked: Boolean ->
+            OrpheusMusicService.instance?.updateHeart(id, liked)
+        }
+
         OnCreate {
+            OrpheusMusicService.onHeart = { id -> sendEvent("onNotificationHeart", mapOf("id" to id)) }
             val context = appContext.reactContext ?: return@OnCreate
             cachedAppContext = context.applicationContext
             // 模块可能在 Activity 已经退到后台时才创建，这时不会再补发后台事件
@@ -445,6 +451,7 @@ class ExpoOrpheusModule : Module() {
         }
 
         OnDestroy {
+            OrpheusMusicService.onHeart = null
             mainHandler.post {
                 mainHandler.removeCallbacks(progressSendEventRunnable)
                 mainHandler.removeCallbacks(progressSaveRunnable)

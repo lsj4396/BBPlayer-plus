@@ -20,8 +20,6 @@ import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import { usePersonalInformation } from '@/hooks/queries/bilibili/user'
 import useAppStore from '@/hooks/stores/useAppStore'
 import { useModalStore } from '@/hooks/stores/useModalStore'
-import useSkinStore from '@/hooks/stores/useSkinStore'
-import useActiveSkin from '@/hooks/theme/useActiveSkin'
 import useSkinForegroundColor from '@/hooks/theme/useSkinForegroundColor'
 import { useResponsiveLayout } from '@/hooks/ui/useResponsiveLayout'
 import db from '@/lib/db/db'
@@ -58,9 +56,6 @@ function MyPageContent() {
 	const token = useAppStore((state) => state.bbplayerToken)
 	const { data: personalInfo } = usePersonalInformation()
 	const profile = hasCookie ? (personalInfo ?? cachedProfile) : undefined
-	const activeSkin = useActiveSkin()
-	const avatarFrameIndex = useSkinStore((state) => state.activeAvatarFrameIndex)
-	const avatarFrame = activeSkin?.avatarFrames[avatarFrameIndex]
 	useEffect(() => {
 		void markPerfInteractive()
 	}, [])
@@ -147,17 +142,6 @@ function MyPageContent() {
 										}
 										cachePolicy='disk'
 									/>
-									{avatarFrame && (
-										<Image
-											source={avatarFrame}
-											style={[
-												styles.avatarFrame,
-												compact && { width: 64, height: 64 },
-											]}
-											contentFit='contain'
-											cachePolicy='memory-disk'
-										/>
-									)}
 								</View>
 								<View style={[styles.profileText, compact && { gap: 2 }]}>
 									<Text
@@ -374,7 +358,6 @@ const styles = StyleSheet.create({
 		justifyContent: 'center',
 	},
 	avatar: { width: 64, height: 64, borderRadius: 32 },
-	avatarFrame: { position: 'absolute', width: 86, height: 86 },
 })
 
 export default function MyPage() {

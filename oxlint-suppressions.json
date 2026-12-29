@@ -558,20 +558,8 @@
     }
   },
   "apps/mobile/src/lib/services/updateService.ts": {
-    "anti-slop/no-object-parameters": {
-      "count": 1
-    },
-    "anti-slop/no-runtime-typeof": {
-      "count": 9
-    },
     "anti-slop/no-unknown-parameters": {
-      "count": 2
-    },
-    "anti-slop/no-unsafe-dictionary-type": {
-      "count": 2
-    },
-    "anti-slop/require-safety-comment-for-type-assertion": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/mobile/src/lib/services/updateTelemetry.ts": {

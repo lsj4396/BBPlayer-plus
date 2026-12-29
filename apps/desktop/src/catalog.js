@@ -204,31 +204,38 @@ export const catalog = {
 		const user = await unwrap(bili.getNavInfo())
 		return user.isLogin ? { mid: user.mid, name: user.uname } : null
 	},
-	async browse(kind, id, page = 1) {
+	async browse(kind, id, page = 1, sync = false) {
 		const mid = Number(id)
 		switch (kind) {
 			case 'fav':
 				return (await unwrap(bili.getFavoritePlaylists({ userMid: mid }))).map(
 					(f) => ({ title: f.title, id: f.id, kind: 'folder', cover: f.cover }),
 				)
-			case 'folder':
-				return tracks(
-					(
-						await unwrap(
-							bili.getFavoriteListContents({ favoriteId: mid, pn: page }),
-						)
-					).medias,
+			case 'folder': {
+				const data = await unwrap(
+					bili.getFavoriteListContents({ favoriteId: mid, pn: page }),
 				)
-			case 'subs':
-				return (
-					await unwrap(bili.getCollectionsList({ mid, pageNumber: page }))
-				).list.map((f) => ({
+				const items = tracks(data.medias)
+				return sync ? { items, more: data.has_more } : items
+			}
+			case 'subs': {
+				const data = await unwrap(
+					bili.getCollectionsList({ mid, pageNumber: page }),
+				)
+				const items = data.list.map((f) => ({
 					title: f.title,
 					id: f.id,
 					kind: f.attr === 22 ? 'folder' : 'season',
 					cover: imageUrl(f.cover),
 				}))
-			case 'season':
+				return sync ? { items, more: data.hasMore } : items
+			}
+			case 'season': {
+				if (sync)
+					return tracks(
+						(await unwrap(bili.getCollectionAllContents({ collectionId: mid })))
+							.medias,
+					)
 				return tracks(
 					(
 						await unwrap(
@@ -239,6 +246,7 @@ export const catalog = {
 						)
 					).medias,
 				)
+			}
 			case 'later':
 				return tracks((await unwrap(bili.getToViewVideoList())).list)
 			case 'following':

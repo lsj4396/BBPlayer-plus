@@ -411,6 +411,7 @@ export interface TransitionHistoryCounts {
 }
 
 export type OrpheusEvents = {
+	onNotificationHeart(event: { id: string }): void
 	onPlaybackStateChanged(event: { state: PlaybackState }): void
 	onTrackStarted(event: { trackId: string; reason: number }): void
 	onTrackFinished(event: {
@@ -626,6 +627,7 @@ declare class NativeOrpheusModule extends NativeModule<OrpheusEvents> {
 	/** 在当前曲目内跳转；`seconds` 会在原生端转换为毫秒。 */
 	seekTo(seconds: number): Promise<void>
 	/** 设置重复模式；Android 会把未知数字值当作 `RepeatMode.OFF` 处理。 */
+	setNotificationHeart(id: string | null, liked: boolean): void
 	setRepeatMode(mode: RepeatMode): Promise<void>
 	/**
 	 * 开启或关闭随机播放。

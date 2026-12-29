@@ -1,5 +1,6 @@
 import {
 	canRequestPackageInstallsAsync,
+	watchApkProgress,
 	downloadAndInstallApkAsync,
 	getSupportedAbisAsync,
 	openPackageInstallerSettingsAsync,
@@ -7,7 +8,7 @@ import {
 import * as Clipboard from 'expo-clipboard'
 import * as WebBrowser from 'expo-web-browser'
 import { useCallback, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { Dialog, Text, useTheme } from 'react-native-paper'
 
 import Button from '@/components/common/Button'
@@ -37,6 +38,7 @@ export default function UpdateAppModal({
 	const modalClose = useModalStore((state) => state.close)
 	const close = useCallback(() => modalClose('UpdateApp'), [modalClose])
 	const [isUpdating, setIsUpdating] = useState(false)
+	const [progress, setProgress] = useState('')
 
 	const onUpdate = async () => {
 		if (isUpdating) return
@@ -47,7 +49,7 @@ export default function UpdateAppModal({
 			return
 		}
 
-		let toastId: string | number | undefined
+		let watcher: ReturnType<typeof watchApkProgress> | undefined
 
 		try {
 			const canInstall = await canRequestPackageInstallsAsync()
@@ -60,34 +62,40 @@ export default function UpdateAppModal({
 			}
 
 			setIsUpdating(true)
-			toastId = toast.loading('正在下载更新包', {
-				description: '下载完成后会打开系统安装器',
-				duration: Infinity,
-			})
+			setProgress('正在连接下载服务器…')
+
 			const downloadUrl = await resolveAndroidDownloadUrl()
 
 			if (!downloadUrl) {
-				toast.dismiss(toastId)
 				await openReleaseUrl()
 				setIsUpdating(false)
 
 				return
 			}
 
+			watcher = watchApkProgress(({ done, total }) => {
+				const label =
+					total > 0
+						? Math.floor((done * 100) / total) + '%'
+						: (done / 1048576).toFixed(1) + ' MB'
+
+				setProgress('正在下载更新包 · ' + label)
+			})
 			await downloadAndInstallApkAsync({
 				url: downloadUrl,
 				fileName: buildApkFileName(version),
 				title: `BBPlayer ${version}`,
 				description: '下载完成后安装更新',
 			})
-			toast.success('更新包下载完成', { id: toastId })
+			setProgress('下载完成，请在系统安装器确认更新')
 			close()
 		} catch (e) {
 			toast.error('更新失败，已将下载链接复制到剪贴板', {
 				description: String(e),
-				id: toastId,
 			})
 			void Clipboard.setStringAsync(url)
+		} finally {
+			watcher?.remove()
 		}
 
 		setIsUpdating(false)
@@ -134,26 +142,36 @@ export default function UpdateAppModal({
 				发现新版本 {version}
 			</Dialog.Title>
 			<Dialog.Content>
-				{forced ? (
-					<Text style={[styles.forcedText, { color: colors.error }]}>
-						此更新为强制更新，必须安装后继续使用。
-					</Text>
-				) : null}
-				{listed_notes && listed_notes.length > 0 ? (
-					listed_notes.map((note, index) => (
-						<Text
-							selectable
-							// oxlint-disable-next-line react/no-array-index-key
-							key={index}
-							style={styles.noteText}
-						>
-							{`• ${note}`}
+				<ScrollView style={{ maxHeight: 300 }}>
+					{forced ? (
+						<Text style={[styles.forcedText, { color: colors.error }]}>
+							此更新为强制更新，必须安装后继续使用。
 						</Text>
-					))
-				) : (
-					<Text selectable>
-						{/* 小米对联，偷了！ */}
-						{notes?.trim() || '提高软件稳定性，优化软件流畅度'}
+					) : null}
+					{listed_notes && listed_notes.length > 0 ? (
+						listed_notes.map((note, index) => (
+							<Text
+								selectable
+								// oxlint-disable-next-line react/no-array-index-key
+								key={index}
+								style={styles.noteText}
+							>
+								{`• ${note}`}
+							</Text>
+						))
+					) : (
+						<Text selectable>
+							{/* 小米对联，偷了！ */}
+							{notes?.trim() || '提高软件稳定性，优化软件流畅度'}
+						</Text>
+					)}
+				</ScrollView>
+				{isUpdating && (
+					<Text
+						accessibilityLiveRegion='polite'
+						style={{ color: colors.primary, marginTop: 12 }}
+					>
+						{progress}
 					</Text>
 				)}
 			</Dialog.Content>

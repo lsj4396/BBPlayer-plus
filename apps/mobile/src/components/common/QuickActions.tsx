@@ -1,8 +1,9 @@
 import { DownloadState, Orpheus } from '@bbplayer/orpheus'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Icon, useTheme } from 'react-native-paper'
 
+import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import {
 	playlistKeys,
 	usePlaylistsContainingTrack,
@@ -21,6 +22,22 @@ import { listQueue } from '@/lib/utils/listQueue'
 import type { Track } from '@/types/core/media'
 import { addToQueue, getInternalPlayUri, hasLocalAudio } from '@/utils/player'
 import toast from '@/utils/toast'
+
+export function NotificationHeart() {
+	const track = useCurrentTrack()
+	const liked = useLiked(track?.uniqueKey)
+	useEffect(() => {
+		Orpheus.setNotificationHeart(track?.uniqueKey ?? null, liked)
+
+		const sub = Orpheus.addListener('onNotificationHeart', ({ id }) => {
+			if (track && track.uniqueKey === id) void runQuick(track, 'heart')
+		})
+
+		return () => sub.remove()
+	}, [track, liked])
+
+	return null
+}
 
 let selectionId = 0
 

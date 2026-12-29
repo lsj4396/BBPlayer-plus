@@ -746,13 +746,6 @@ footer {
 	min-width: 0;
 	flex: 1;
 }
-.footer-track .quick[hidden] {
-	display: none;
-}
-#barHeart svg {
-	width: 20px;
-	height: 20px;
-}
 .footer-track,
 footer > .controls {
 	width: 24%;
@@ -803,8 +796,7 @@ dialog::backdrop {
 	backdrop-filter: blur(4px);
 }
 dialog input:not([type='checkbox']),
-dialog textarea,
-dialog select {
+dialog textarea {
 	display: block;
 	width: 100%;
 	margin: 6px 0 13px;
@@ -1557,10 +1549,7 @@ body:not(.playing) .pause-icon {
 	display: none;
 }
 #rate {
-	border-radius: 14px;
-	background: none;
 	font-size: 13px;
-	max-width: 70px;
 }
 #mute[aria-pressed='true'] .wave,
 #mute[aria-pressed='false'] .muted-icon {
@@ -2342,8 +2331,8 @@ body.themed.dark {
 			max-width: 100%;
 			align-items: center;
 			justify-content: space-between;
-			gap: 12px;
-			padding: 7px 12px;
+			gap: 9px;
+			padding: 7px 10px;
 			background-color: var(--floating);
 			box-shadow:
 				inset 0 1px var(--glint),
@@ -2354,7 +2343,7 @@ body.themed.dark {
 			width: 6px;
 			height: 6px;
 			flex: none;
-			margin: -3px 2px 0 0;
+			margin: -3px 2px 0 auto;
 			border: solid var(--mute);
 			border-width: 0 1.5px 1.5px 0;
 			transform: rotate(45deg);
@@ -2462,4 +2451,39 @@ body.immersive #pane {
 	overflow-wrap: anywhere;
 	user-select: text;
 	font-variant-numeric: tabular-nums;
+}
+
+select,
+#rate,
+#searchKind,
+dialog select {
+	border: 1px solid var(--line);
+	border-radius: 9px;
+	width: max-content;
+	max-width: 100%;
+	field-sizing: content;
+	align-items: center;
+}
+dialog select {
+	display: flex;
+	margin: 6px 0 13px;
+}
+#rate,
+#searchKind {
+	padding: 5px 9px;
+}
+.sync-bili {
+	margin-left: auto;
+	color: var(--accent);
+}
+button.danger {
+	color: var(--heart);
+	border: 1px solid currentColor;
+}
+.stage-curtain {
+	position: fixed;
+	inset: 0;
+	z-index: 9999;
+	background: var(--paper);
+	pointer-events: none;
 }

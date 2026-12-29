@@ -10,7 +10,9 @@ import type {
 	UnzipResult,
 } from './BBPlayerNative.types'
 
-declare class BBPlayerNativeModule extends NativeModule {
+declare class BBPlayerNativeModule extends NativeModule<{
+	onApkProgress: (event: { done: number; total: number }) => void
+}> {
 	/**
 	 * 当前 APK 签名证书的 SHA-256 指纹（小写十六进制），模块初始化时计算一次。
 	 * 取不到时为空字符串。
@@ -118,6 +120,10 @@ export const getApkSigningCertificateSha256 = (): string | null => {
 
 export const openPackageInstallerSettingsAsync = () =>
 	getNativeModule().openPackageInstallerSettingsAsync()
+
+export const watchApkProgress = (
+	callback: (event: { done: number; total: number }) => void,
+) => getNativeModule().addListener('onApkProgress', callback)
 
 export const downloadAndInstallApkAsync = (options: AppUpdateDownloadOptions) =>
 	getNativeModule().downloadAndInstallApkAsync(options)

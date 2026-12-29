@@ -16,6 +16,7 @@ import { Text } from 'react-native-paper'
 import { Toaster } from 'sonner-native'
 
 import AnimatedBootSplash from '@/components/AnimatedBootSplash'
+import { NotificationHeart } from '@/components/common/QuickActions'
 import { SilentErrorBoundary } from '@/components/error-boundary'
 import ResponsiveScreen from '@/components/layout/ResponsiveScreen'
 import { alert } from '@/components/modals/AlertModal'
@@ -45,7 +46,6 @@ import { runAfterStartup } from '@/lib/performance'
 import { playerSideEffects } from '@/lib/player/PlayerSideEffects'
 import { purgeLegacyPlaybackCache } from '@/lib/player/purgeLegacyPlaybackCache'
 import { getLyricService } from '@/lib/services/getLyricService'
-import { registerUpdatePrefetch } from '@/lib/services/updateService'
 import {
 	reportUpdateActivity,
 	reportUpdateLaunch,
@@ -106,8 +106,6 @@ const checkOverlayPermissionOnStart = async () => {
 /** 不影响首屏的启动任务，等首屏可交互后再执行 */
 function runDeferredAppInit() {
 	try {
-		registerUpdatePrefetch()
-
 		cleanOldLogFiles(7)
 			.andTee((deleted) => {
 				if (deleted > 0) {
@@ -299,6 +297,7 @@ function RootLayout() {
 	return (
 		<View style={styles.appContainer}>
 			<AppProviders>
+				<NotificationHeart />
 				<NavigationRailProvider>
 					{migrationsSuccess && isReady ? (
 						<Stack

@@ -20,6 +20,7 @@ import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useDoubleTapScrollToTop } from '@/hooks/ui/useDoubleTapScrollToTop'
 import { usePlaylistBackgroundColor } from '@/hooks/ui/usePlaylistBackgroundColor'
 import { bv2av } from '@/lib/api/bilibili/utils'
+import { refreshBili, uniqueItems } from '@/lib/utils/refreshBili'
 import type { BilibiliMediaItemInCollection } from '@/types/apis/bilibili'
 import type { BilibiliTrack, Track } from '@/types/core/media'
 import { resolveBilibiliImageUrl } from '@/utils/imageUrl'
@@ -86,7 +87,7 @@ export default function CollectionPage() {
 	} = useCollectionAllContents(Number(id))
 
 	const tracks = useMemo(
-		() => collectionData?.medias?.map(mapApiItemToTrack) ?? [],
+		() => uniqueItems(collectionData?.medias?.map(mapApiItemToTrack) ?? []),
 		[collectionData],
 	)
 
@@ -149,7 +150,7 @@ export default function CollectionPage() {
 		return <PlaylistPageSkeleton animate={isListReady} />
 	}
 
-	if (isCollectionDataError) {
+	if (isCollectionDataError && !collectionData) {
 		return (
 			<PlaylistError
 				text='加载收藏夹内容失败'
@@ -248,9 +249,7 @@ export default function CollectionPage() {
 							<RefreshControl
 								refreshing={refreshing}
 								onRefresh={async () => {
-									setRefreshing(true)
-									await refetch()
-									setRefreshing(false)
+									await refreshBili(refetch, setRefreshing)
 								}}
 								colors={[colors.primary]}
 							/>

@@ -11,6 +11,7 @@ import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import { useInfiniteCollectionsList } from '@/hooks/queries/bilibili/favorite'
 import { usePersonalInformation } from '@/hooks/queries/bilibili/user'
 import useAppStore from '@/hooks/stores/useAppStore'
+import { refreshBili, uniqueItems } from '@/lib/utils/refreshBili'
 import type { BilibiliCollection } from '@/types/apis/bilibili'
 
 import CollectionListItem from './CollectionListItem'
@@ -44,9 +45,7 @@ const CollectionListComponent = memo(() => {
 	)
 
 	const onRefresh = async () => {
-		setRefreshing(true)
-		await refetch()
-		setRefreshing(false)
+		await refreshBili(refetch, setRefreshing)
 	}
 
 	if (!enable) {
@@ -57,7 +56,7 @@ const CollectionListComponent = memo(() => {
 		return <CollectionListSkeleton />
 	}
 
-	if (collectionsIsError) {
+	if (collectionsIsError && !collections) {
 		return (
 			<DataFetchingError
 				text='加载失败'
@@ -82,7 +81,7 @@ const CollectionListComponent = memo(() => {
 			</View>
 			<LegendList
 				numColumns={columns}
-				data={collections.pages.flatMap((page) => page.list)}
+				data={uniqueItems(collections.pages.flatMap((page) => page.list))}
 				renderItem={renderCollectionItem}
 				recycleItems
 				refreshControl={

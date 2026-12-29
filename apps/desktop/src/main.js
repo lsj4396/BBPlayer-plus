@@ -354,6 +354,9 @@ const actions = {
 		if (!res.ok) throw Error('WebDAV 请求失败 ' + res.status)
 		if (!data) return res.text()
 	},
+	project() {
+		return shell.openExternal('https://github.com/lsj4396/BBPlayer-plus')
+	},
 	space(id) {
 		if (/^[1-9]\d{0,19}$/.test(String(id)))
 			return shell.openExternal(

@@ -34,6 +34,7 @@ import kotlinx.coroutines.withContext
 class BBPlayerNativeModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("BBPlayerNative")
+        Events("onApkProgress")
 
         Constant("apkSigningCertificateSha256") {
             apkSigningCertificateSha256
@@ -305,6 +306,9 @@ class BBPlayerNativeModule : Module() {
                     throw IllegalStateException("更新包下载任务不存在")
                 }
 
+                val done = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                sendEvent("onApkProgress", mapOf("done" to done, "total" to total))
                 when (it.getIntColumn(DownloadManager.COLUMN_STATUS)) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
                         downloadedUri = downloadManager.getUriForDownloadedFile(downloadId)

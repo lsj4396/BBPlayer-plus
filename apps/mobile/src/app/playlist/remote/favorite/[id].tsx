@@ -20,6 +20,7 @@ import { useModalStore } from '@/hooks/stores/useModalStore'
 import { useDoubleTapScrollToTop } from '@/hooks/ui/useDoubleTapScrollToTop'
 import { usePlaylistBackgroundColor } from '@/hooks/ui/usePlaylistBackgroundColor'
 import { bv2av } from '@/lib/api/bilibili/utils'
+import { refreshBili, uniqueItems } from '@/lib/utils/refreshBili'
 import type { BilibiliFavoriteListContent } from '@/types/apis/bilibili'
 import type { BilibiliTrack, Track } from '@/types/core/media'
 import { resolveBilibiliImageUrl } from '@/utils/imageUrl'
@@ -91,10 +92,10 @@ export default function FavoritePage() {
 	} = useInfiniteFavoriteList(Number(id))
 
 	const tracks = useMemo(() => {
-		return (
+		return uniqueItems(
 			favoriteData?.pages
 				.flatMap((page) => page.medias ?? [])
-				.map(mapApiItemToTrack) ?? []
+				.map(mapApiItemToTrack) ?? [],
 		)
 	}, [favoriteData])
 
@@ -161,7 +162,7 @@ export default function FavoritePage() {
 		return <PlaylistPageSkeleton animate={isListReady} />
 	}
 
-	if (isFavoriteDataError) {
+	if (isFavoriteDataError && !favoriteData) {
 		return (
 			<PlaylistError
 				text='加载收藏夹内容失败'
@@ -253,9 +254,7 @@ export default function FavoritePage() {
 							<RefreshControl
 								refreshing={refreshing}
 								onRefresh={async () => {
-									setRefreshing(true)
-									await refetch()
-									setRefreshing(false)
+									await refreshBili(refetch, setRefreshing)
 								}}
 								colors={[colors.primary]}
 								progressViewOffset={50}

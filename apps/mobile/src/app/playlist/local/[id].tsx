@@ -1371,15 +1371,19 @@ function LocalPlaylistContent({
 			title: '删除播放列表',
 			image: DELETE_ICON,
 			attributes: { destructive: true },
-			onPress: () => {
-				alert(
-					'删除播放列表',
-					deletePlaylistDialogPrompt(playlistMetadata, colors),
-					[{ text: '取消' }, { text: '确定', onPress: onClickDeletePlaylist }],
-					{ cancelable: true },
-				)
-			},
+			onPress: confirmDelete,
 		})
+	}
+
+	function confirmDelete() {
+		if (isLiked || !playlistMetadata) return
+
+		alert(
+			'删除播放列表',
+			deletePlaylistDialogPrompt(playlistMetadata, colors),
+			[{ text: '取消' }, { text: '确定', onPress: onClickDeletePlaylist }],
+			{ cancelable: true },
+		)
 	}
 
 	const playlistHeader = (
@@ -1492,6 +1496,14 @@ function LocalPlaylistContent({
 					</>
 				) : (
 					<>
+						{personal && !isLiked && playlistMetadata.type === 'local' && (
+							<Appbar.Action
+								icon='trash-can-outline'
+								color={colors.error}
+								accessibilityLabel='删除歌单'
+								onPress={confirmDelete}
+							/>
+						)}
 						{personal && (
 							<Appbar.Action
 								testID='local-playlist-batch'

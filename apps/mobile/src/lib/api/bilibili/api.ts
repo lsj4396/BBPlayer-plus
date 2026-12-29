@@ -865,15 +865,50 @@ export class BilibiliApi {
 		collectionId: number
 		signal?: AbortSignal
 	}): ResultAsync<BilibiliCollectionAllContents, BilibiliApiError> {
-		return this.client.get<BilibiliCollectionAllContents>({
-			endpoint: '/x/space/fav/season/list',
-			params: {
-				season_id: collectionId.toString(),
-				ps: '20', // Page size, adjust if needed
-				pn: '1', // Start from page 1
-			},
-			signal,
-		})
+		const page = (pn: number) =>
+			returnOrThrowAsync(
+				this.client.get<BilibiliCollectionAllContents>({
+					endpoint: '/x/space/fav/season/list',
+					params: {
+						season_id: collectionId.toString(),
+						ps: '20',
+						pn: String(pn),
+					},
+					signal,
+				}),
+			)
+
+		return ResultAsync.fromPromise(
+			(async () => {
+				const first = await page(1)
+				const total = first.info.media_count
+				const medias = [...(first.medias ?? [])]
+
+				if (total > 0 && !medias.length) throw new Error('合集内容不完整')
+
+				for (let pn = 2; pn <= Math.ceil(total / 20); pn++) {
+					// B 站分页按顺序读取，任一页失败时保留原查询缓存。
+					// oxlint-disable-next-line no-await-in-loop
+					const next = await page(pn)
+
+					if (!next.medias?.length) throw new Error('合集分页不完整')
+					medias.push(...next.medias)
+				}
+
+				return {
+					info: first.info,
+					medias: [...new Map(medias.map((item) => [item.id, item])).values()],
+				}
+			})(),
+			(error) =>
+				error instanceof BilibiliApiError
+					? error
+					: new BilibiliApiError({
+							message: '获取合集失败',
+							type: 'RequestFailed',
+							cause: error,
+						}),
+		)
 	}
 
 	getSeriesMetadata({
