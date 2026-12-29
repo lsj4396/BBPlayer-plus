@@ -4,13 +4,17 @@ import { Keyboard, Modal, ScrollView, StyleSheet, View } from 'react-native'
 import { Button, List, Text, TextInput, useTheme } from 'react-native-paper'
 
 import { usePlaylistLists } from '@/hooks/queries/db/playlist'
+import {
+	copyPlaylistTracks,
+	type ImportTarget,
+} from '@/lib/facades/playlistImport'
 import { prepareCatalogImport } from '@/lib/services/catalogImport.mjs'
 import type { CatalogPage, CatalogTrack } from '@/lib/services/musicCatalog.mjs'
 import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import type { BilibiliTrack } from '@/types/core/media'
 import toast from '@/utils/toast'
 
-import { saveCatalogTracks, type ImportTarget } from './saveCatalogTracks'
+import { saveCatalogTracks } from './saveCatalogTracks'
 
 export interface CatalogImportOptions {
 	title: string
@@ -26,13 +30,18 @@ type Props = CatalogImportOptions & {
 	close: () => void
 }
 
-export default function CatalogImport({
-	title,
-	query,
-	readPage,
-	match,
-	close,
-}: Props) {
+type LocalSelection = {
+	trackIds: number[]
+	sourceId: number
+	sourceLiked: boolean
+	close: () => void
+}
+
+export default function CatalogImport(props: Props | LocalSelection) {
+	const { close } = props
+	const local = 'trackIds' in props
+	const title = local ? '' : props.title
+	const query = local ? '' : props.query
 	const { colors } = useTheme()
 	const { data, isError, refetch } = usePlaylistLists()
 	const [name, setName] = useState(title)
@@ -73,6 +82,32 @@ export default function CatalogImport({
 		setError('')
 
 		try {
+			if (local) {
+				setSaving(true)
+				setProgress('正在保存歌单…')
+
+				const count = await copyPlaylistTracks(
+					target,
+					name.trim(),
+					props.trackIds,
+				)
+
+				if (!signal.aborted) {
+					close()
+					toast.show(
+						'已添加 ' +
+							count +
+							' 首，跳过 ' +
+							(props.trackIds.length - count) +
+							' 首',
+					)
+				}
+
+				return
+			}
+
+			const { readPage, match } = props
+
 			const result = await prepareCatalogImport({
 				query,
 				active: () => !signal.aborted,
@@ -121,13 +156,15 @@ export default function CatalogImport({
 		>
 			<View style={[styles.backdrop, { backgroundColor: colors.backdrop }]}>
 				<View style={[styles.panel, { backgroundColor: colors.surface }]}>
-					<Text variant='titleLarge'>批量导入</Text>
+					<Text variant='titleLarge'>{local ? '加入歌单' : '批量导入'}</Text>
 					<Text
 						variant='bodyMedium'
 						style={{ color: colors.onSurfaceVariant }}
 					>
-						{query ? '导入全部筛选结果' : '导入全部歌曲'}，自动匹配 B
-						站版本，跳过重复和未匹配曲目。
+						{local
+							? '已选 ' + props.trackIds.length + ' 首，自动跳过重复曲目。'
+							: (query ? '导入全部筛选结果' : '导入全部歌曲') +
+								'，自动匹配 B 站版本，跳过重复和未匹配曲目。'}
 					</Text>
 					{progress ? (
 						<Text testID='catalog-import-progress'>{progress}</Text>
@@ -158,17 +195,19 @@ export default function CatalogImport({
 						</>
 					) : (
 						<ScrollView keyboardShouldPersistTaps='handled'>
-							<List.Item
-								title='我喜欢'
-								testID='catalog-import-liked'
-								left={(p) => (
-									<List.Icon
-										{...p}
-										icon='heart'
-									/>
-								)}
-								onPress={() => void start('liked')}
-							/>
+							{(!local || !props.sourceLiked) && (
+								<List.Item
+									title='我喜欢'
+									testID='catalog-import-liked'
+									left={(p) => (
+										<List.Icon
+											{...p}
+											icon='heart'
+										/>
+									)}
+									onPress={() => void start('liked')}
+								/>
+							)}
 							<List.Item
 								title='新建歌单'
 								testID='catalog-import-new'
@@ -189,7 +228,10 @@ export default function CatalogImport({
 							{data
 								?.filter(
 									(p) =>
-										p.type === 'local' && !p.shareId && !isLikedPlaylist(p),
+										(!local || p.id !== props.sourceId) &&
+										p.type === 'local' &&
+										!p.shareId &&
+										!isLikedPlaylist(p),
 								)
 								.map((p) => (
 									<List.Item
@@ -197,9 +239,9 @@ export default function CatalogImport({
 										title={p.title}
 										description={p.itemCount + ' 首'}
 										testID={'catalog-import-list-' + p.id}
-										left={(props) => (
+										left={(iconProps) => (
 											<List.Icon
-												{...props}
+												{...iconProps}
 												icon='playlist-music'
 											/>
 										)}

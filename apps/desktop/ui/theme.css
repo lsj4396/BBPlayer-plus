@@ -745,7 +745,16 @@ footer > .controls {
 footer > .controls {
 	justify-content: flex-end;
 }
+footer #quality {
+	flex: none;
+	font-size: 12px;
+	border: 1px solid currentColor;
+	padding: 3px 6px;
+	border-radius: 6px;
+	background: transparent;
+}
 #volume {
+	min-width: 34px;
 	width: 45%;
 }
 #center {
@@ -2274,10 +2283,12 @@ body.themed.dark {
 	border-radius: 12px;
 	box-shadow: var(--rim);
 }
-.song-selection[hidden],
+.tools[hidden],
+.song-selection button[hidden],
 .playlist-intro button[hidden] {
 	display: none;
 }
+.row:has(input:checked),
 .platform-song:has(input:checked) {
 	background: var(--wash);
 }

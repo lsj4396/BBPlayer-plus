@@ -131,6 +131,14 @@ function tools(target, ...children) {
 	return div
 }
 const bands = [60, 170, 310, 600, 1000, 3000, 6000, 12000]
+const qualityLabel = (value) =>
+	({ ...qualities, 30251: 'Hi-Res', 114514: 'MP4' })[value] || value
+const qualities = {
+	30216: '流畅',
+	30232: '标准',
+	30280: '高品质',
+	flac: '优先 Hi-Res',
+}
 const sources = {
 	auto: '自动',
 	netease: '网易云音乐',
@@ -587,54 +595,24 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		filter.setAttribute('aria-label', filter.placeholder)
 	}
 	const chosen = () => [...selected.values()].sort((a, b) => a.rank - b.rank)
-	const countLabel = document.createElement('strong')
-	countLabel.setAttribute('aria-live', 'polite')
-	const selectPage = button('全选本页', () => {
-		const clear = visible.every((song) => selected.has(song.key))
-		for (const song of visible) {
-			if (clear) selected.delete(song.key)
-			else selected.set(song.key, song)
-		}
-		render()
-	})
-	const toList = button('加入歌单', () => importCollection(chosen()))
-	const collect = button('收藏', () => importCollection(chosen(), true))
-	collect.title = '收藏到我喜欢'
-	const toQueue = button('加入播放队列', () => queueSongs(chosen()))
-	const batch = tools(
-		view,
-		countLabel,
-		selectPage,
-		toList,
-		collect,
-		toQueue,
-		button('清空选择', () => {
-			selected.clear()
-			render()
-		}),
-		button('退出批量', () => {
+	const { batch, update: updateSelection } = selectionBar({
+		selected,
+		visible: () => visible,
+		identify: (song) => song.key,
+		active: () => selecting,
+		busy: () => importing,
+		toggle,
+		render,
+		addSongs: () => importCollection(chosen()),
+		collectSongs: () => importCollection(chosen(), true),
+		queueSongs: () => queueSongs(chosen()),
+		exit: () => {
 			if (importing) stopImport()
 			selecting = false
-			selected.clear()
-			render()
-		}),
-	)
-	batch.classList.add('song-selection')
-	batch.hidden = true
+		},
+		paged: true,
+	})
 	view.append(results)
-	function updateSelection() {
-		batch.hidden = !selecting
-		toggle.hidden = selecting
-		toggle.disabled = importing || !visible.length
-		countLabel.textContent = '已选 ' + selected.size + ' 首'
-		selectPage.disabled = !visible.length
-		selectPage.textContent =
-			visible.length && visible.every((song) => selected.has(song.key))
-				? '取消本页全选'
-				: '全选本页'
-		toList.disabled = collect.disabled = importing || !selected.size
-		toQueue.disabled = !selected.size
-	}
 	function checkbox(song) {
 		const box = document.createElement('input')
 		box.type = 'checkbox'
@@ -939,7 +917,9 @@ async function add(items) {
 	)
 	if (!r) return
 	if (r.index === 'new') return create(items)
-	const list = db.lists[r.index]
+	appendSongs(db.lists[r.index], items)
+}
+function appendSongs(list, items) {
 	const old = list.items.length
 	const seen = new Set(list.items.map(key))
 	list.items.push(...unique(items).filter((t) => !seen.has(key(t))))
@@ -1210,28 +1190,103 @@ async function setupLike(t, el) {
 		el.onclick = () => setupLike(t, el)
 	}
 }
+function selectionBar({
+	selected,
+	visible,
+	identify,
+	active,
+	busy = () => false,
+	toggle,
+	render,
+	addSongs,
+	collectSongs,
+	queueSongs,
+	exit,
+	paged = false,
+}) {
+	const count = document.createElement('strong')
+	count.setAttribute('aria-live', 'polite')
+	const allSelected = () =>
+		visible().every((song) => selected.has(identify(song)))
+	const selectAll = button('', () => {
+		const clear = allSelected()
+		for (const song of visible()) {
+			if (clear) selected.delete(identify(song))
+			else selected.set(identify(song), song)
+		}
+		render()
+	})
+	const toList = button('加入歌单', addSongs)
+	const collect = button('收藏', collectSongs)
+	collect.title = '收藏到我喜欢'
+	collect.hidden = !collectSongs
+	const enqueue = button('加入播放队列', queueSongs)
+	const batch = tools(
+		view,
+		count,
+		selectAll,
+		toList,
+		collect,
+		enqueue,
+		button('清空选择', () => {
+			selected.clear()
+			render()
+		}),
+		button('退出批量', () => {
+			exit()
+			selected.clear()
+			render()
+		}),
+	)
+	batch.classList.add('song-selection')
+	batch.hidden = true
+	function update() {
+		batch.hidden = !active()
+		toggle.hidden = active()
+		toggle.disabled = busy() || !visible().length
+		count.textContent = '已选 ' + selected.size + ' 首'
+		selectAll.disabled = !visible().length
+		selectAll.textContent =
+			visible().length && allSelected()
+				? paged
+					? '取消本页全选'
+					: '取消全选'
+				: paged
+					? '全选本页'
+					: '全选'
+		toList.disabled = collect.disabled = busy() || !selected.size
+		enqueue.disabled = !selected.size
+	}
+	return { batch, update }
+}
 function showRows(items, options = {}) {
 	const { list, offline } = options
 	if (!items.length) {
 		empty(offline ? '还没有缓存歌曲' : list ? '歌单里还没有歌曲' : '暂无曲目')
 		return
 	}
-	const chosen = new Set()
+	const chosen = new Map()
+	let selecting = false
+	let renderSelection
 	let visible = items
 	const rows = []
+	let visibleIndices = items.map((_, i) => i)
 	if (list)
 		songFilter(view, (query) => {
 			visible = matchingTracks(items, query)
 			const matches = new Set(visible)
+			visibleIndices = []
 			chosen.clear()
 			rows.forEach((el, i) => {
 				el.hidden = !matches.has(items[i])
+				if (!el.hidden) visibleIndices.push(i)
 				el.draggable = !query
 				el.querySelector('input').checked = false
 			})
 			actions.firstChild.textContent = query ? '播放结果' : '播放全部'
 			for (const button of actions.children) button.disabled = !visible.length
 			notice.hidden = !!visible.length
+			renderSelection()
 		})
 	const notice = document.createElement('p')
 	notice.hidden = true
@@ -1243,29 +1298,65 @@ function showRows(items, options = {}) {
 		button('播放全部', () => playSet(batch()), 'primary'),
 		button('加入歌单', () => add(batch())),
 		button('缓存', () => download(batch())),
-		button('加入队列', () => {
-			db.queue = listQueue(
-				[...db.queue, ...batch()],
-				current ?? batch()[0],
-				key,
-			)
-			save()
-			toast('已加入队列')
-		}),
+		button('加入队列', enqueue),
 	)
 	if (options.queue && items.some((t) => t.song)) {
 		for (const b of Array.from(actions.children).slice(1)) b.remove()
 	} else if (user) actions.append(button('同步收藏', () => favorite(batch())))
-	if (list)
-		actions.append(
-			button('移除选中', async () => {
-				if (!chosen.size || !(await ask('移除选中曲目？', chosen.size + ' 首')))
-					return
-				list.items = items.filter((_, i) => !chosen.has(i))
-				save()
-				listPage(list)
-			}),
+	function enqueue() {
+		const tracks = batch()
+		db.queue = listQueue(
+			[...db.queue, ...tracks],
+			current ?? db.queue[db.index] ?? tracks[0],
+			key,
 		)
+		save()
+		toast('已加入队列')
+	}
+	if (list) {
+		const toggle = button('批量选择', () => {
+			selecting = true
+			renderSelection()
+		})
+		actions.append(toggle)
+		const remove = button('移除选中', async () => {
+			if (!chosen.size || !(await ask('移除选中曲目？', chosen.size + ' 首')))
+				return
+			list.items = items.filter((_, i) => !chosen.has(i))
+			save()
+			listPage(list)
+		})
+		const controls = selectionBar({
+			selected: chosen,
+			visible: () => visibleIndices,
+			identify: (i) => i,
+			active: () => selecting,
+			toggle,
+			render: () => renderSelection(),
+			addSongs: () => add(batch()),
+			collectSongs:
+				list === db.lists[0] ? null : () => appendSongs(db.lists[0], batch()),
+			queueSongs: enqueue,
+			exit: () => {
+				selecting = false
+			},
+		})
+		controls.batch.classList.add('batch')
+		const play = button('播放选中', () => playSet(batch()), 'primary')
+		const cache = button('缓存', () => download(batch()))
+		controls.batch.append(play, cache, remove)
+		renderSelection = (syncRows = true) => {
+			controls.update()
+			actions.hidden = selecting
+			actions.classList.toggle('batch', !selecting)
+			play.disabled = cache.disabled = remove.disabled = !chosen.size
+			if (!syncRows) return
+			rows.forEach((row, i) => {
+				row.querySelector('input').checked = chosen.has(i)
+				row.draggable = !selecting && visible === items
+			})
+		}
+	}
 	actions.classList.add('batch')
 	if (list) view.append(notice)
 	items.forEach((t, i) => {
@@ -1286,8 +1377,13 @@ function showRows(items, options = {}) {
 		el.innerHTML =
 			'<input type="checkbox" aria-label="选择第 ' + (i + 1) + ' 首">' + content
 		el.querySelector('input').onchange = (e) => {
-			if (e.target.checked) chosen.add(i)
+			if (e.target.checked) chosen.set(i, t)
 			else chosen.delete(i)
+			if (list) {
+				const entering = !selecting
+				selecting = true
+				return renderSelection(entering)
+			}
 			actions.firstChild.textContent = chosen.size
 				? '播放选中 ' + chosen.size
 				: visible === items
@@ -1303,7 +1399,9 @@ function showRows(items, options = {}) {
 			.filter(Boolean)
 			.join(' · ')
 		title.onclick = () =>
-			playSet(visible, visible === items ? i : visible.indexOf(t))
+			selecting
+				? el.querySelector('input').click()
+				: playSet(visible, visible === items ? i : visible.indexOf(t))
 		el.append(
 			quick(t),
 			button('···', () => trackMenu(t, i, items, options)),
@@ -2157,31 +2255,35 @@ function review() {
 		})
 		update()
 	})
-	const submit = button(
-		'导入所选',
-		() => {
-			if (session !== s) return
-			const items = importSelection(s.tracks, s.excluded).map((song) => ({
-				title: song.title,
-				artist: song.artists.join(' / '),
-				cover: song.coverUrl,
-				duration: song.duration / 1000,
-				song: { ...song, key: externalSongKey(song) },
-			}))
-			if (!items.length) return toast('请先选择歌曲')
-			const list = { name: s.playlist.title, items }
-			db.lists.push(list)
-			session = null
-			save()
-			listPage(list)
-			toast('已导入 ' + items.length + ' 首歌曲，播放时匹配音源')
-		},
-		'primary',
-	)
+	function commit(liked) {
+		if (session !== s) return
+		const items = importSelection(s.tracks, s.excluded).map((song) => ({
+			title: song.title,
+			artist: song.artists.join(' / '),
+			cover: song.coverUrl,
+			duration: song.duration / 1000,
+			song: { ...song, key: externalSongKey(song) },
+		}))
+		if (!items.length) return toast('请先选择歌曲')
+		session = null
+		if (liked) {
+			appendSongs(db.lists[0], items)
+			return listPage(db.lists[0])
+		}
+		const list = { name: s.playlist.title, items }
+		db.lists.push(list)
+		save()
+		listPage(list)
+		toast('已导入 ' + items.length + ' 首歌曲，播放时匹配音源')
+	}
+	const submit = button('新建歌单并导入', () => commit(false), 'primary')
+	const liked = button('导入我喜欢', () => commit(true))
+	liked.id = 'externalLiked'
 	submit.id = 'externalSave'
 	toggle.id = 'externalToggle'
 	bar.append(
 		toggle,
+		liked,
 		submit,
 		button('放弃', async () => {
 			if (!(await ask('放弃本次导入？', '')) || session !== s) return
@@ -2193,7 +2295,7 @@ function review() {
 	function update() {
 		const count = s.tracks.length - s.excluded.size
 		toggle.textContent = s.excluded.size ? '全选' : '清空选择'
-		submit.disabled = !count
+		liked.disabled = submit.disabled = !count
 		status.textContent =
 			'已选 ' +
 			count +
@@ -2242,6 +2344,7 @@ let current,
 	normalizeNode,
 	record,
 	requestId = 0,
+	actualQuality = '',
 	lines = [],
 	lastLine = -1,
 	subtitle = false
@@ -2272,6 +2375,10 @@ function syncTitleContrast() {
 	void call('titleContrast', dark)
 }
 function applySound() {
+	$('quality').title =
+		'选择音质 · 首选' +
+		qualities[db.quality] +
+		(actualQuality ? ' · 当前' + actualQuality : '')
 	syncTitleContrast()
 	document.body.classList.toggle('dark', db.dark)
 	$('volume').value = db.volume
@@ -2423,6 +2530,8 @@ function clearPlayback() {
 	if (current && document.body.classList.contains('expanded'))
 		expandPlayer(false)
 	current = null
+	actualQuality = ''
+	applySound()
 	playWhenReady = false
 	paintPlayback(false)
 	record = null
@@ -2467,6 +2576,58 @@ function playSet(items, i = 0) {
 	const queue = listQueue(items, items[i], key)
 	const index = queue.findIndex((t) => key(t) === key(items[i]))
 	return play(index, false, true, queue, 1, true).catch(toast)
+}
+function setAudioSource(t, res, position) {
+	if (res.track)
+		Object.assign(t, {
+			cid: res.track.cid,
+			duration: res.track.duration ?? t.duration,
+		})
+	actualQuality = qualityLabel(res.quality)
+	$('detail').textContent = [t.album, actualQuality].filter(Boolean).join(' · ')
+	gain = 1
+	if (Number.isFinite(res.volume?.measured_i))
+		gain = Math.min(2, 10 ** ((-14 - res.volume.measured_i) / 20))
+	audio.src = res.src
+	applySound()
+
+	audio.onloadedmetadata = () => {
+		if (position > 0 && position < audio.duration - 1)
+			audio.currentTime = position
+	}
+}
+async function chooseQuality() {
+	const answer = await ask(
+		'选择音质',
+		select('首选音质', 'quality', qualities, db.quality) +
+			'<p>在线播放时立即切换，实际音质取决于账号和音源。已缓存的歌曲继续使用离线音频。</p>',
+	)
+	if (!answer || answer.quality === db.quality) return
+	db.quality = answer.quality
+	applySound()
+	save()
+	const t = current
+	if (!t || !audio.src || actualQuality === '离线')
+		return toast('已保存首选音质，下次在线播放时生效')
+	const id = requestId
+	const active = () =>
+		id === requestId && current === t && db.quality === answer.quality
+	$('quality').disabled = true
+	try {
+		const res = await call('open', t, answer.quality)
+		if (!active()) return
+		if (res.quality && qualityLabel(res.quality) === actualQuality)
+			return toast('当前音源仍为' + actualQuality)
+		const playing = !audio.paused
+		const position = audio.currentTime
+		setAudioSource(t, res, position)
+		if (playing) await audio.play()
+		if (active()) toast('当前音质：' + (actualQuality || qualities[db.quality]))
+	} catch (error) {
+		if (active()) toast(error)
+	} finally {
+		$('quality').disabled = false
+	}
 }
 async function play(
 	i,
@@ -2533,6 +2694,8 @@ async function play(
 	db.index = index
 	const t = db.queue[db.index]
 	current = t
+	actualQuality = ''
+	applySound()
 	playWhenReady = auto
 	paintPlayback(auto)
 	videoSession = {}
@@ -2556,29 +2719,7 @@ async function play(
 		return
 	}
 	if (requestId !== id) return
-	if (res.track)
-		Object.assign(t, {
-			cid: res.track.cid,
-			duration: res.track.duration ?? t.duration,
-		})
-	const quality =
-		{
-			30216: '流畅',
-			30232: '标准',
-			30280: '高品质',
-			30251: 'Hi-Res',
-			114514: 'MP4',
-		}[res.quality] || res.quality
-	$('detail').textContent = [t.album, quality].filter(Boolean).join(' · ')
-	if (Number.isFinite(res.volume?.measured_i))
-		gain = Math.min(2, 10 ** ((-14 - res.volume.measured_i) / 20))
-	audio.src = res.src
-	applySound()
-	const position = resume ? db.position[key(t)] : 0
-	audio.onloadedmetadata = () => {
-		if (position > 0 && position < audio.duration - 1)
-			audio.currentTime = position
-	}
+	setAudioSource(t, res, resume ? db.position[key(t)] : 0)
 	navigator.mediaSession.metadata = new MediaMetadata({
 		title: t.title,
 		artist: t.artist,
@@ -3191,12 +3332,7 @@ function settings(tab = 0) {
 	if (tab === 0) {
 		group('播放设置').insertAdjacentHTML(
 			'beforeend',
-			select(
-				'首选音质（下次播放生效）',
-				'quality',
-				{ 30216: '流畅', 30232: '标准', 30280: '高品质', flac: '优先 Hi-Res' },
-				db.quality,
-			) +
+			select('首选音质（下次播放生效）', 'quality', qualities, db.quality) +
 				select('首选歌词源', 'source', sources, db.source) +
 				'<label>响度均衡<input type="checkbox" name="normalize" ' +
 				(db.normalize ? 'checked' : '') +
@@ -3450,6 +3586,7 @@ async function init() {
 		applySound()
 		save()
 	}
+	$('quality').onclick = chooseQuality
 	$('mode').onclick = () => {
 		db.mode = (db.mode + 1) % 4
 		applySound()

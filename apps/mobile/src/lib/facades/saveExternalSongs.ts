@@ -1,5 +1,6 @@
 import db from '@/lib/db/db'
 import * as schema from '@/lib/db/schema'
+import { resolveImportTarget } from '@/lib/facades/playlistImport'
 import { playlistService } from '@/lib/services/playlistService'
 import { externalSongKey, externalPlayUri } from '@/lib/utils/importSelection'
 import type { GenericPlaylist, GenericTrack } from '@/types/external_playlist'
@@ -9,20 +10,29 @@ import { returnOrThrowAsync } from '@/utils/neverthrow-utils'
 export async function saveExternalSongs(
 	playlist: GenericPlaylist,
 	songs: GenericTrack[],
+	target: 'liked' | 'new',
 ) {
 	if (!songs.length) throw Error('请先选择歌曲')
 
 	return db.transaction(async (tx) => {
 		const lists = playlistService.withDB(tx)
 
-		const list = await returnOrThrowAsync(
-			lists.createPlaylist({
-				type: 'local',
-				title: playlist.title,
-				description: playlist.description,
-				coverUrl: playlist.coverUrl,
-			}),
-		)
+		let added = 0
+
+		const list =
+			target === 'liked'
+				? await resolveImportTarget(lists, 'liked', '')
+				: await returnOrThrowAsync(
+						lists.createPlaylist({
+							type: 'local',
+							title:
+								playlist.title.trim() === '我喜欢'
+									? '我喜欢（导入）'
+									: playlist.title,
+							description: playlist.description,
+							coverUrl: playlist.coverUrl,
+						}),
+					)
 
 		// 本地歌单按 sort_key 倒序展示，分块写入以限制 SQL 参数数量。
 		const ordered = songs.toReversed()
@@ -76,14 +86,17 @@ export async function saveExternalSongs(
 				.insert(schema.localMetadata)
 				.values(metadata)
 				.onConflictDoNothing()
-			await returnOrThrowAsync(
+
+			const inserted = await returnOrThrowAsync(
 				lists.addManyTracksToLocalPlaylist(
 					list.id,
 					metadata.map((m) => m.trackId),
 				),
 			)
+
+			added += inserted.length
 		}
 
-		return list.id
+		return { playlistId: list.id, added }
 	})
 }

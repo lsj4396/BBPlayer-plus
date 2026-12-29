@@ -1,14 +1,15 @@
 import { Orpheus } from '@bbplayer/orpheus'
 import LottieView, { type AnimationObject } from 'lottie-react-native'
 import { useEffect, useMemo, useRef } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
-import { useTheme } from 'react-native-paper'
+import { Text, useTheme } from 'react-native-paper'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
 import useCurrentTrackId from '@/hooks/player/useCurrentTrackId'
 import useStablePlaybackIndicator from '@/hooks/player/useStablePlaybackIndicator'
 import useTrackDuration from '@/hooks/player/useTrackProgress'
+import { useModalStore } from '@/hooks/stores/useModalStore'
 import { seekWithinTrack } from '@/lib/player/seek'
 import { toastAndLogError } from '@/utils/error-handling'
 import * as Haptics from '@/utils/haptics'
@@ -293,14 +294,42 @@ export function SecondaryPlaybackControls({
 	children: React.ReactNode
 	compact?: boolean
 }) {
+	const { colors } = useTheme()
+
 	return (
 		<View
-			style={[
-				styles.secondaryControlsContainer,
-				compact && { gap: 12, marginTop: 4 },
-			]}
+			style={[styles.secondaryControlsContainer, compact && { marginTop: 4 }]}
 		>
 			{children}
+			<Pressable
+				testID='player-audio-quality'
+				accessibilityRole='button'
+				accessibilityLabel='选择音质'
+				onPress={() =>
+					useModalStore.getState().open('AudioQuality', { scope: 'track' })
+				}
+				style={({ pressed }) => ({
+					minWidth: 48,
+					height: 48,
+					alignItems: 'center',
+					justifyContent: 'center',
+					opacity: pressed ? 0.5 : 1,
+				})}
+			>
+				<Text
+					variant='labelMedium'
+					style={{
+						color: colors.onSurfaceVariant,
+						borderColor: colors.onSurfaceVariant,
+						borderWidth: 1,
+						borderRadius: 6,
+						paddingHorizontal: 5,
+						paddingVertical: 1,
+					}}
+				>
+					音质
+				</Text>
+			</Pressable>
 		</View>
 	)
 }
@@ -315,7 +344,6 @@ const styles = StyleSheet.create({
 		marginTop: 12,
 		flexDirection: 'row',
 		alignItems: 'center',
-		justifyContent: 'center',
-		gap: 32,
+		justifyContent: 'space-evenly',
 	},
 })

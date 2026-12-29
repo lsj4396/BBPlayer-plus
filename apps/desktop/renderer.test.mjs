@@ -1560,3 +1560,116 @@ test('恢复外链队列不主动匹配，点击无结果的歌曲不会自动�
 	)
 	assert.ok(!calls.some((c) => c[0] === 'open'))
 })
+
+test('外链选曲可直接收藏，重复导入不新建歌单、不提前请求音源', async (t) => {
+	const lists = [{ name: '我喜欢', items: [song(9)] }]
+
+	const { nav, click, submit, all, calls, one } = await start(
+		t,
+		{ lists },
+		{
+			playlist: () => ({
+				playlist: { title: '外部' },
+				tracks: [outside(1), outside(2), outside(1)],
+			}),
+		},
+	)
+
+	for (let i = 0; i < 2; i++) {
+		await nav('mine')
+		await click('#import')
+		await submit({ link: 'https://music.163.com/playlist?id=123' })
+		await click('#externalToggle')
+		assert.ok(one('#externalLiked').disabled)
+		await click('#externalToggle')
+		await click(all('#view .row input')[1])
+		await click('#externalLiked')
+	}
+
+	assert.equal(lists.length, 1)
+	assert.deepEqual(
+		lists[0].items.map((track) => track.title),
+		['曲目9', '外部1'],
+	)
+	assert.ok(!calls.some(([name]) => ['open', 'chartMatches'].includes(name)))
+})
+
+test('自建歌单批量收藏、入队、清空与退出，我喜欢可复制回自建歌单', async (t) => {
+	const lists = [
+		{ name: '我喜欢', items: [song(3)] },
+		{ name: '自建', items: rows(2) },
+	]
+
+	const { click, one, all, nav, submit } = await start(t, { lists })
+
+	const press = (label) =>
+		click(
+			all('#view .tools:not([hidden]) button').find(
+				(b) => b.textContent === label && !b.hidden,
+			),
+		)
+
+	await nav('mine')
+	await click('.cover-card')
+	await press('批量选择')
+	await press('全选')
+	await press('收藏')
+	await press('收藏')
+	assert.equal(lists[0].items.length, 3)
+	await press('加入播放队列')
+	await click('#queue')
+	assert.equal(all('#queueList button').length, 2)
+	await click('#closeQueue')
+	await press('清空选择')
+	assert.equal(one('.song-selection strong').textContent, '已选 0 首')
+	await press('退出批量')
+	assert.ok(one('.song-selection').hidden)
+	await nav('liked')
+	await press('批量选择')
+	await click('.row button.grow')
+	await press('加入歌单')
+	await submit({ index: '1' })
+	assert.deepEqual(
+		lists[1].items.map((track) => track.title),
+		['曲目1', '曲目2', '曲目3'],
+	)
+})
+
+test('底栏切换在线音质保留进度和暂停状态，离线曲目只修改偏好', async (t) => {
+	let offline = false
+
+	const { click, audio, one, submit, calls } = await start(
+		t,
+		{ queue: rows(2), index: 0 },
+		{
+			open: (track, q) => ({
+				track,
+				quality: offline ? '离线' : Number(q),
+				src: 'bbmedia://audio/' + q,
+			}),
+		},
+	)
+
+	Object.defineProperty(audio, 'duration', { value: 180 })
+	await click('#play')
+	audio.currentTime = 54
+	await click('#quality')
+	await submit({ quality: '30232' })
+	assert.equal(audio.src, 'bbmedia://audio/30232')
+	audio.currentTime = 0
+	audio.onloadedmetadata()
+	assert.equal(audio.currentTime, 54)
+	assert.equal(audio.paused, false)
+	await click('#play')
+	await click('#quality')
+	await submit({ quality: '30216' })
+	assert.equal(audio.paused, true)
+	assert.match(one('#quality').title, /流畅/)
+	offline = true
+	await click('#next')
+	const before = calls.filter(([name]) => name === 'open').length
+	await click('#quality')
+	await submit({ quality: 'flac' })
+	assert.equal(calls.filter(([name]) => name === 'open').length, before)
+	assert.match(one('#quality').title, /Hi-Res.*离线/)
+})

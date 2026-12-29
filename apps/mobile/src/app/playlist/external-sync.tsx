@@ -64,18 +64,25 @@ function SongPicker({ id, source }: { id: string; source: 'netease' | 'qq' }) {
 	if ((isLoading && !data) || !ready)
 		return <PlaylistPageSkeleton animate={ready} />
 
-	const save = async () => {
+	const save = async (target: 'liked' | 'new') => {
 		if (!data || !selected.length || busy.current) return
 		busy.current = true
 		setSaving(true)
 
 		try {
-			const playlistId = await saveExternalSongs(data.playlist, selected)
+			const { playlistId, added } = await saveExternalSongs(
+				data.playlist,
+				selected,
+				target,
+			)
+
 			await Promise.all([
 				client.invalidateQueries({ queryKey: playlistKeys.all }),
 				client.invalidateQueries({ queryKey: trackKeys.all }),
 			])
-			toast.success(`已导入 ${selected.length} 首歌曲`)
+			toast.success(
+				'已导入 ' + added + ' 首，跳过 ' + (selected.length - added) + ' 首',
+			)
 			router.replace(`/playlist/local/${playlistId}`)
 		} catch {
 			busy.current = false
@@ -209,15 +216,30 @@ function SongPicker({ id, source }: { id: string; source: 'netease' | 'qq' }) {
 							)
 						}}
 					/>
-					<View style={{ padding: 16, paddingBottom: insets.bottom + 12 }}>
+					<View
+						style={[
+							styles.row,
+							{ padding: 16, paddingBottom: insets.bottom + 12 },
+						]}
+					>
+						<Button
+							testID='external-sync-liked'
+							mode='outlined'
+							style={styles.grow}
+							disabled={saving || !selected.length}
+							onPress={() => void save('liked')}
+						>
+							导入我喜欢
+						</Button>
 						<Button
 							testID='external-sync-save'
 							mode='contained'
 							loading={saving}
 							disabled={saving || !selected.length}
-							onPress={save}
+							style={styles.grow}
+							onPress={() => void save('new')}
 						>
-							导入所选（{selected.length} 首）
+							新建歌单并导入
 						</Button>
 					</View>
 				</>

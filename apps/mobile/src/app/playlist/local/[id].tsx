@@ -14,7 +14,7 @@ import {
 } from 'react'
 import type { ViewInstance } from 'react-native'
 import { StyleSheet, View } from 'react-native'
-import { Appbar, MD3Theme, Text, useTheme } from 'react-native-paper'
+import { Appbar, Button, MD3Theme, Text, useTheme } from 'react-native-paper'
 import { Searchbar as SearchBar } from 'react-native-paper'
 import Animated, {
 	useAnimatedStyle,
@@ -49,6 +49,7 @@ import {
 } from '@/features/playlist/local/sort'
 import { useMultiPageResume } from '@/features/playlist/resume/useMultiPageResume'
 import { PlaylistPageSkeleton } from '@/features/playlist/skeletons/PlaylistSkeleton'
+import CatalogImport from '@/features/search/CatalogImport'
 import {
 	useBatchDeleteTracksFromLocalPlaylist,
 	useDeletePlaylist,
@@ -79,13 +80,14 @@ import db from '@/lib/db/db'
 import * as schema from '@/lib/db/schema'
 import { useLiveQuery } from '@/lib/db/useLiveQuery'
 import { CustomError } from '@/lib/errors'
+import { copyPlaylistTracks } from '@/lib/facades/playlistImport'
 import { playlistService } from '@/lib/services/playlistService'
 import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import type { Track } from '@/types/core/media'
 import { toastAndLogError } from '@/utils/error-handling'
 import * as Haptics from '@/utils/haptics'
 import { resolveBilibiliImageUrl } from '@/utils/imageUrl'
-import { getInternalPlayUri, hasLocalAudio } from '@/utils/player'
+import { addToQueue, getInternalPlayUri, hasLocalAudio } from '@/utils/player'
 import toast from '@/utils/toast'
 
 const SORT_ICON = Icon.select({
@@ -290,6 +292,12 @@ function LocalPlaylistContent({
 }) {
 	const theme = useTheme()
 	const isLiked = isLikedPlaylist(playlistMetadata)
+
+	const personal =
+		playlistMetadata.type === 'local' && !playlistMetadata.shareId
+
+	const [copyIds, setCopyIds] = useState<number[] | null>(null)
+	const closeCopy = useCallback(() => setCopyIds(null), [])
 	const { colors } = theme
 	const [playerPreferenceVisible, setPlayerPreferenceVisible] = useState(false)
 	const [isResolvingSelection, setIsResolvingSelection] = useState(false)
@@ -889,7 +897,8 @@ function LocalPlaylistContent({
 		}
 	}
 
-	const openBatchAddTracksModal = async () => {
+	const runSelection = async (action: 'add' | 'liked' | 'queue' | 'play') => {
+		if (!selected.size || isResolvingSelection) return
 		setIsResolvingSelection(true)
 
 		try {
@@ -902,18 +911,54 @@ function LocalPlaylistContent({
 				return
 			}
 
-			const selectedTracks = tracksResult.value.filter((track) =>
-				selected.has(track.id),
-			)
+			const selectedTracks = sortTracks(
+				tracksResult.value,
+				effectiveSort,
+			).filter((track) => selected.has(track.id))
 
+			if (!selectedTracks.length) return toast.show('所选歌曲已不在歌单中')
+			const ids = selectedTracks.map((track) => track.id)
+
+			if (action === 'liked') {
+				const added = await copyPlaylistTracks('liked', '', ids)
+				toast.show(
+					'已收藏 ' + added + ' 首，跳过 ' + (ids.length - added) + ' 首',
+				)
+
+				return
+			}
+
+			if (action === 'queue' || action === 'play') {
+				const tracks = selectedTracks.filter(
+					(track) =>
+						track.source !== 'bilibili' || track.bilibiliMetadata.videoIsValid,
+				)
+
+				if (!tracks.length) return toast.show('没有可播放的歌曲')
+				const play = action === 'play'
+
+				const ok = await addToQueue({
+					tracks,
+					clearQueue: play,
+					playNow: play,
+					playNext: false,
+				})
+
+				if (ok && !play) toast.show('已加入播放队列')
+
+				return
+			}
+
+			if (personal) return setCopyIds(ids)
 			openModal('BatchAddTracksToLocalPlaylist', {
 				payloads: selectedTracks.map((track) => ({
 					track: { ...track, artistId: track.artist?.id },
 					artist: track.artist!,
 				})),
 			})
-			setIsResolvingSelection(false)
 		} catch {
+			toast.error('批量操作失败，请重试')
+		} finally {
 			setIsResolvingSelection(false)
 		}
 	}
@@ -1407,12 +1452,14 @@ function LocalPlaylistContent({
 						<Appbar.Action
 							testID='local-playlist-select-all'
 							icon='select-all'
+							accessibilityLabel='全选'
 							disabled={isResolvingSelection}
 							onPress={() => void selectAllTracks()}
 						/>
 						<Appbar.Action
 							testID='local-playlist-invert-selection'
 							icon='select-compare'
+							accessibilityLabel='反选'
 							disabled={isResolvingSelection}
 							onPress={() => void invertSelectedTracks()}
 						/>
@@ -1420,6 +1467,8 @@ function LocalPlaylistContent({
 							<Appbar.Action
 								testID='local-playlist-delete-selected'
 								icon='trash-can'
+								accessibilityLabel='移除选中'
+								disabled={isResolvingSelection || !selected.size}
 								onPress={() =>
 									alert(
 										'移除歌曲',
@@ -1436,12 +1485,21 @@ function LocalPlaylistContent({
 						<Appbar.Action
 							testID='local-playlist-batch-add'
 							icon='playlist-plus'
-							disabled={isResolvingSelection}
-							onPress={() => void openBatchAddTracksModal()}
+							disabled={isResolvingSelection || !selected.size}
+							accessibilityLabel='加入歌单'
+							onPress={() => void runSelection('add')}
 						/>
 					</>
 				) : (
 					<>
+						{personal && (
+							<Appbar.Action
+								testID='local-playlist-batch'
+								icon='checkbox-multiple-marked-outline'
+								accessibilityLabel='批量选择'
+								onPress={() => enterSelectMode()}
+							/>
+						)}
 						{playlistMetadata.shareId && hasSyncFailures && (
 							<Appbar.Action
 								testID='local-playlist-sync-failures'
@@ -1473,6 +1531,56 @@ function LocalPlaylistContent({
 				)}
 			</Appbar.Header>
 
+			{copyIds && (
+				<CatalogImport
+					trackIds={copyIds}
+					sourceId={Number(id)}
+					sourceLiked={isLiked}
+					close={closeCopy}
+				/>
+			)}
+			{personal && selectMode && (
+				<View
+					style={{
+						flexDirection: 'row',
+						justifyContent: 'center',
+						flexWrap: 'wrap',
+					}}
+				>
+					<Button
+						compact
+						disabled={!selected.size || isResolvingSelection}
+						onPress={() => void runSelection('play')}
+					>
+						播放选中
+					</Button>
+					{!isLiked && (
+						<Button
+							compact
+							testID='local-playlist-collect'
+							disabled={!selected.size || isResolvingSelection}
+							onPress={() => void runSelection('liked')}
+						>
+							收藏
+						</Button>
+					)}
+					<Button
+						compact
+						testID='local-playlist-queue'
+						disabled={!selected.size || isResolvingSelection}
+						onPress={() => void runSelection('queue')}
+					>
+						加入队列
+					</Button>
+					<Button
+						compact
+						disabled={!selected.size || isResolvingSelection}
+						onPress={() => setSelected(new Set())}
+					>
+						清空选择
+					</Button>
+				</View>
+			)}
 			{/* 搜索框 */}
 			<Animated.View
 				style={[styles.searchbarContainer, searchbarAnimatedStyle]}
