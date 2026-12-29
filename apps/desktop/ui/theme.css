@@ -2281,3 +2281,83 @@ body.themed.dark {
 .platform-song:has(input:checked) {
 	background: var(--wash);
 }
+
+/* 保留原生表单、键盘导航及高对比度模式。 */
+@supports (appearance: base-select) {
+	@media (forced-colors: none) {
+		select,
+		select::picker(select) {
+			appearance: base-select;
+			font: inherit;
+			color: var(--ink);
+			border: 1px solid var(--line);
+		}
+		select {
+			max-width: 100%;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 7px 12px;
+			background-color: var(--floating);
+			box-shadow:
+				inset 0 1px var(--glint),
+				0 1px 2px var(--line);
+		}
+		select::picker-icon {
+			content: '';
+			width: 6px;
+			height: 6px;
+			flex: none;
+			margin: -3px 2px 0 0;
+			border: solid var(--mute);
+			border-width: 0 1.5px 1.5px 0;
+			transform: rotate(45deg);
+		}
+		select:enabled:is(:hover, :open) {
+			border-color: var(--accent);
+		}
+		select:open::picker-icon {
+			transform: translateY(3px) rotate(225deg);
+			border-color: var(--accent);
+		}
+		select::picker(select) {
+			margin-block: 5px;
+			min-width: anchor-size(width);
+			max-width: calc(100vw - 24px);
+			max-height: min(360px, 55vh);
+			overflow: auto;
+			padding: 5px;
+			border-radius: 13px;
+			background: var(--floating);
+			backdrop-filter: blur(24px) saturate(140%);
+			box-shadow:
+				inset 0 1px var(--glint),
+				0 8px 28px var(--shade);
+		}
+		select option {
+			padding: 8px 12px;
+			border-radius: 8px;
+			gap: 10px;
+			overflow-wrap: anywhere;
+			white-space: normal;
+			cursor: pointer;
+		}
+		select option:checked {
+			color: var(--accent);
+			background: var(--wash);
+			font-weight: 600;
+		}
+		select option:enabled:is(:hover, :focus-visible) {
+			background: color-mix(in srgb, var(--accent) 14%, var(--paper));
+		}
+		select option:focus-visible {
+			outline: 2px solid var(--accent);
+			outline-offset: -2px;
+		}
+		select:disabled,
+		select option:disabled {
+			color: var(--mute);
+			cursor: default;
+		}
+	}
+}
