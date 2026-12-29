@@ -6,6 +6,7 @@ import { Button, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SceneMap, TabBar, TabView } from 'react-native-tab-view'
 
+import { GlassBackdrop, useGlass } from '@/components/common/Glass'
 import NativeTabPage from '@/components/NativeTabPage'
 import SkinAppbarBackground from '@/components/navigation/SkinAppbarBackground'
 import CollectionListComponent from '@/features/library/collection/CollectionList'
@@ -43,7 +44,8 @@ function LibraryContent() {
 	const [_, startTransition] = useTransition()
 	const insets = useSafeAreaInsets()
 	const { width, fontScale } = useResponsiveLayout()
-	const tabWidth = Math.max(width / routes.length, 80 * fontScale)
+	const tabWidth = Math.max((width - 34) / routes.length, 80 * fontScale)
+	const glass = useGlass()
 	const colors = useTheme().colors
 	const { tab } = useLocalSearchParams<{ tab: string }>()
 
@@ -65,6 +67,7 @@ function LibraryContent() {
 
 	return (
 		<View style={[styles.container, { backgroundColor: colors.background }]}>
+			<GlassBackdrop />
 			<SkinAppbarBackground height={insets.top + 100} />
 			<View
 				style={{
@@ -107,15 +110,22 @@ function LibraryContent() {
 					lazy
 					renderTabBar={(props) => (
 						<TabBar
-							scrollEnabled={tabWidth * routes.length > width}
+							scrollEnabled={tabWidth * routes.length > width - 34}
 							tabStyle={{ width: tabWidth, paddingHorizontal: 4 }}
 							style={{
-								backgroundColor: 'transparent',
+								...glass.panel,
+								marginHorizontal: 16,
+								overflow: 'hidden',
+								elevation: 0,
 								marginBottom: 8,
 								marginTop: 8,
 							}}
-							indicatorStyle={{ backgroundColor: colors.onSecondaryContainer }}
-							activeColor={colors.onSecondaryContainer}
+							indicatorStyle={{
+								backgroundColor: colors.primary,
+								height: 3,
+								borderRadius: 3,
+							}}
+							activeColor={colors.primary}
 							inactiveColor={colors.onSurface}
 							{...props}
 						/>

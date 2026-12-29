@@ -389,7 +389,6 @@ export function LocalTrackList({
 				renderItem={renderItem}
 				extraData={extraData}
 				recycleItems
-				ItemSeparatorComponent={() => <Divider />}
 				ListHeaderComponent={ListHeaderComponent}
 				keyExtractor={keyExtractor}
 				contentContainerStyle={{

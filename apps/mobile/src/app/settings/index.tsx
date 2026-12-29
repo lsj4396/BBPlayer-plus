@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import { Appbar, Divider, List, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassBackdrop, useGlass } from '@/components/common/Glass'
 import SettingsSectionTitle from '@/components/common/SettingsSectionTitle'
 import {
 	SETTINGS_SECTIONS,
@@ -11,6 +12,7 @@ import {
 
 export default function SettingsPage() {
 	const insets = useSafeAreaInsets()
+	const glass = useGlass()
 	const colors = useTheme().colors
 	const router = useRouter()
 
@@ -21,6 +23,7 @@ export default function SettingsPage() {
 
 	return (
 		<View style={[styles.container, { backgroundColor: colors.background }]}>
+			<GlassBackdrop />
 			<View style={styles.container}>
 				<Appbar.Header>
 					<Appbar.BackAction
@@ -43,172 +46,177 @@ export default function SettingsPage() {
 						title='个性化'
 						first
 					/>
-					<List.Item
-						title='外观与主题'
-						description='播放器样式、动态主题、启动动画'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='palette'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/appearance')}
-					/>
-					<Divider style={styles.divider} />
-					<List.Item
-						title='播放'
-						testID='settings-playback'
-						description='播放行为、启动行为、音效'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='play-circle'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/playback')}
-					/>
-					<Divider style={styles.divider} />
-					<List.Item
-						title='CDN 设置'
-						description='首选 CDN、节点测速'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='cloud-outline'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/cdn')}
-					/>
-					<Divider style={styles.divider} />
-					<List.Item
-						title='歌词'
-						description='歌词源、桌面歌词、样式'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='text-box-outline'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/lyrics')}
-					/>
-
+					<View style={[glass.panel, { overflow: 'hidden' }]}>
+						<List.Item
+							title='外观与主题'
+							description='播放器样式、动态主题、启动动画'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='palette'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/appearance')}
+						/>
+						<Divider style={styles.divider} />
+						<List.Item
+							title='播放'
+							testID='settings-playback'
+							description='播放行为、启动行为、音效'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='play-circle'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/playback')}
+						/>
+						<Divider style={styles.divider} />
+						<List.Item
+							title='CDN 设置'
+							description='首选 CDN、节点测速'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='cloud-outline'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/cdn')}
+						/>
+						<Divider style={styles.divider} />
+						<List.Item
+							title='歌词'
+							description='歌词源、桌面歌词、样式'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='text-box-outline'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/lyrics')}
+						/>
+					</View>
 					<SettingsSectionTitle title='媒体库与存储' />
-					<List.Item
-						title='下载与存储'
-						description='下载并发、存储占用、缓存清理'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='harddisk'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/storage')}
-					/>
-
+					<View style={[glass.panel, { overflow: 'hidden' }]}>
+						<List.Item
+							title='下载与存储'
+							description='下载并发、存储占用、缓存清理'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='harddisk'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/storage')}
+						/>
+					</View>
 					<SettingsSectionTitle title='数据' />
-					<List.Item
-						title='数据与备份'
-						description='本地备份、WebDAV 云端备份'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='cloud-sync'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/backup')}
-					/>
-
+					<View style={[glass.panel, { overflow: 'hidden' }]}>
+						<List.Item
+							title='数据与备份'
+							description='本地备份、WebDAV 云端备份'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='cloud-sync'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/backup')}
+						/>
+					</View>
 					<SettingsSectionTitle title='通用与关于' />
-					<List.Item
-						title='通用'
-						description='更新、日志、调试'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='cog'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/general')}
-						testID='setting-general'
-					/>
-					<Divider style={styles.divider} />
-					<List.Item
-						title='关于 BBPlayer'
-						description='版本、项目主页'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='information'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/about')}
-					/>
-					<Divider style={styles.divider} />
-					<List.Item
-						title='捐赠支持'
-						description='请开发者喝杯咖啡'
-						left={(props) => (
-							<List.Icon
-								{...props}
-								icon='coffee'
-							/>
-						)}
-						right={(props) => (
-							<List.Icon
-								{...props}
-								icon='chevron-right'
-							/>
-						)}
-						onPress={() => router.navigate('/settings/donate')}
-					/>
+					<View style={[glass.panel, { overflow: 'hidden' }]}>
+						<List.Item
+							title='通用'
+							description='更新、日志、调试'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='cog'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/general')}
+							testID='setting-general'
+						/>
+						<Divider style={styles.divider} />
+						<List.Item
+							title='关于 BBPlayer'
+							description='版本、项目主页'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='information'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/about')}
+						/>
+						<Divider style={styles.divider} />
+						<List.Item
+							title='捐赠支持'
+							description='请开发者喝杯咖啡'
+							left={(props) => (
+								<List.Icon
+									{...props}
+									icon='coffee'
+								/>
+							)}
+							right={(props) => (
+								<List.Icon
+									{...props}
+									icon='chevron-right'
+								/>
+							)}
+							onPress={() => router.navigate('/settings/donate')}
+						/>
+					</View>
 				</ScrollView>
 			</View>
 		</View>
@@ -226,7 +234,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 16,
 	},
 	divider: {
-		marginVertical: 4,
-		backgroundColor: 'transparent', // Spacer
+		marginHorizontal: 16,
+		opacity: 0.45,
 	},
 })

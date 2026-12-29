@@ -12,6 +12,7 @@ import { Touchable } from 'react-native-gesture-handler'
 import { Icon, Text, useTheme } from 'react-native-paper'
 
 import Button from '@/components/common/Button'
+import { useGlass } from '@/components/common/Glass'
 import { usePlayHistoryHeatmap } from '@/hooks/queries/playHistory'
 import db from '@/lib/db/db'
 import { playHistory, tracks } from '@/lib/db/schema'
@@ -32,6 +33,7 @@ export default function ListeningRecordSection({
 }: {
 	compact?: boolean
 }) {
+	const glass = useGlass()
 	const theme = useTheme()
 	const { colors } = theme
 	const router = useRouter()
@@ -61,7 +63,13 @@ export default function ListeningRecordSection({
 			: summary[0].playCount.toLocaleString('zh-CN')
 
 	return (
-		<View style={[styles.section, compact && { paddingVertical: 8, gap: 8 }]}>
+		<View
+			style={[
+				glass.panel,
+				styles.section,
+				compact && { paddingVertical: 8, gap: 8 },
+			]}
+		>
 			<View style={styles.header}>
 				<Text
 					variant='titleMedium'
@@ -178,7 +186,7 @@ export default function ListeningRecordSection({
 }
 
 const styles = StyleSheet.create({
-	section: { paddingVertical: 16, gap: 16 },
+	section: { paddingHorizontal: 12, paddingVertical: 12, gap: 16 },
 	header: {
 		flexDirection: 'row',
 		alignItems: 'center',

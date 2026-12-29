@@ -17,6 +17,7 @@ import {
 	useTheme,
 } from 'react-native-paper'
 
+import { useGlass } from '@/components/common/Glass'
 import { useResponsiveLayout } from '@/hooks/ui/useResponsiveLayout'
 import type { Collection, Provider } from '@/lib/services/musicCatalog.mjs'
 import { formatChartCount } from '@/lib/utils/musicRank'
@@ -55,10 +56,11 @@ export function PlatformTabs({
 	source: Provider
 	onChange: (s: Provider) => void
 }) {
+	const glass = useGlass()
 	const { colors, dark } = useTheme()
 
 	return (
-		<View style={styles.tabs}>
+		<View style={[glass.panel, styles.tabs]}>
 			{platforms.map((p) => {
 				const selected = source === p.id
 
@@ -115,7 +117,9 @@ export function Cover({
 			style={{
 				width: size,
 				height: size,
-				borderRadius: 12,
+				borderRadius: 15,
+				borderWidth: 1,
+				borderColor: colors.outlineVariant,
 				overflow: 'hidden',
 				alignItems: 'center',
 				justifyContent: 'center',
@@ -239,6 +243,7 @@ function Heading({ title, onPress }: { title: string; onPress: () => void }) {
 }
 
 export default function Discovery({ onSearch }: { onSearch: () => void }) {
+	const glass = useGlass()
 	const { dark } = useTheme()
 	const [source, setSource] = useState<Provider>('qq')
 	const charts = useCatalog(source, 'chart')
@@ -275,7 +280,7 @@ export default function Discovery({ onSearch }: { onSearch: () => void }) {
 				/>
 			}
 		>
-			<View style={styles.shortcuts}>
+			<View style={[glass.panel, styles.shortcuts]}>
 				{[
 					{
 						label: '排行榜',
@@ -402,13 +407,20 @@ export default function Discovery({ onSearch }: { onSearch: () => void }) {
 }
 
 const styles = StyleSheet.create({
-	tabs: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+	tabs: {
+		padding: 4,
+		borderRadius: 24,
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 4,
+	},
 	tab: { flex: 1, borderRadius: 20, paddingVertical: 9, alignItems: 'center' },
 	shortcuts: {
 		flexDirection: 'row',
 		justifyContent: 'space-around',
 		marginTop: 4,
-		marginBottom: 18,
+		paddingVertical: 12,
+		marginBottom: 12,
 	},
 	shortcut: { alignItems: 'center', gap: 5, flex: 1 },
 	icon: {
@@ -427,6 +439,8 @@ const styles = StyleSheet.create({
 	headingTitle: { fontSize: 19, fontWeight: '800', flex: 1 },
 	highlights: { flexDirection: 'row', gap: 10 },
 	feature: {
+		borderColor: '#ffffff40',
+		borderWidth: 1,
 		borderRadius: 16,
 		overflow: 'hidden',
 		padding: 11,

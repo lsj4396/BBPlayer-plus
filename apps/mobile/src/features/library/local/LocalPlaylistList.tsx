@@ -11,6 +11,7 @@ import {
 } from 'react-native-paper'
 
 import { MenuView } from '@/components/common/FunctionalMenu'
+import { useGlass } from '@/components/common/Glass'
 import IconButton from '@/components/common/IconButton'
 import { DataFetchingError } from '@/features/library/shared/DataFetchingError'
 import { useLibraryGrid } from '@/features/library/shared/useLibraryGrid'
@@ -49,6 +50,7 @@ const renderPlaylistItem = ({
 
 const LocalPlaylistListComponent = memo(() => {
 	const router = useRouter()
+	const glass = useGlass()
 	const { colors } = useTheme()
 	const { columns } = useLibraryGrid()
 	const haveTrack = useCurrentTrack()
@@ -141,10 +143,7 @@ const LocalPlaylistListComponent = memo(() => {
 					accessibilityRole='button'
 					accessibilityLabel={`我喜欢，${liked?.itemCount ?? 0} 首歌曲`}
 					onPress={() => router.push('/liked')}
-					style={[
-						styles.shortcut,
-						{ backgroundColor: colors.elevation.level1 },
-					]}
+					style={[styles.shortcut, glass.row]}
 				>
 					<View style={styles.shortcutContent}>
 						<LikedCover size={40} />
@@ -172,10 +171,7 @@ const LocalPlaylistListComponent = memo(() => {
 					onPress={() =>
 						openModal('CreatePlaylist', { redirectToNewPlaylist: true })
 					}
-					style={[
-						styles.shortcut,
-						{ backgroundColor: colors.elevation.level1 },
-					]}
+					style={[styles.shortcut, glass.row]}
 				>
 					<View style={styles.shortcutContent}>
 						<View

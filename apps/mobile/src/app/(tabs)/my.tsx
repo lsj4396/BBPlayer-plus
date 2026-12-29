@@ -9,6 +9,7 @@ import { Touchable } from 'react-native-gesture-handler'
 import { Icon, List, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { GlassBackdrop, useGlass } from '@/components/common/Glass'
 import IconButton from '@/components/common/IconButton'
 import SettingsSectionTitle from '@/components/common/SettingsSectionTitle'
 import NativeTabPage from '@/components/NativeTabPage'
@@ -30,6 +31,7 @@ import { markPerfInteractive } from '@/lib/performance'
 import { useYearInReviewAvailability } from '@/lib/yearInReview/availability'
 
 function MyPageContent() {
+	const glass = useGlass()
 	const { colors } = useTheme()
 	const insets = useSafeAreaInsets()
 	const { isTwoPane, isCompact: compact } = useResponsiveLayout()
@@ -73,6 +75,7 @@ function MyPageContent() {
 
 	return (
 		<View style={[styles.container, { backgroundColor: colors.background }]}>
+			<GlassBackdrop />
 			<SkinAppbarBackground height={insets.top + 100} />
 			<View
 				style={[
@@ -116,7 +119,7 @@ function MyPageContent() {
 					}}
 				>
 					<View style={isTwoPane ? { width: 300 } : undefined}>
-						<View style={styles.accounts}>
+						<View style={[glass.panel, styles.accounts]}>
 							<Touchable
 								testID='my-bilibili-account'
 								accessibilityRole='button'
@@ -183,7 +186,7 @@ function MyPageContent() {
 								accessibilityLabel='BBPlayer 账号'
 								style={[
 									styles.accountBar,
-									{ backgroundColor: colors.surfaceVariant },
+									{ backgroundColor: colors.elevation.level2 },
 								]}
 								onPress={() => router.navigate('/settings/account')}
 							>
@@ -215,9 +218,10 @@ function MyPageContent() {
 						{!isTwoPane && <ListeningRecordSection compact={compact} />}
 						<SettingsSectionTitle
 							title='我的内容'
+							style={{ marginTop: 14, marginBottom: 8 }}
 							first
 						/>
-						<View>
+						<View style={[glass.panel, { overflow: 'hidden' }]}>
 							{syncFailures.length > 0 && (
 								<List.Item
 									testID='my-sync-failures'
@@ -343,7 +347,7 @@ const styles = StyleSheet.create({
 	headerActions: { flexDirection: 'row', alignItems: 'center' },
 	content: { paddingHorizontal: 16 },
 	bold: { fontWeight: 'bold' },
-	accounts: { paddingBottom: 8 },
+	accounts: { paddingHorizontal: 12, paddingBottom: 12, marginBottom: 14 },
 	accountBar: {
 		minHeight: 48,
 		paddingHorizontal: 12,

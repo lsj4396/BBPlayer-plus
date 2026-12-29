@@ -8,6 +8,7 @@ import { Icon, Surface, useTheme } from 'react-native-paper'
 import TextTicker from 'react-native-text-ticker'
 
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
+import { useGlass } from '@/components/common/Glass'
 import QuickActions from '@/components/common/QuickActions'
 import UniversalCheckbox from '@/components/common/UniversalCheckbox'
 import { VariantPlainText } from '@/components/common/VariantPlainText'
@@ -81,6 +82,7 @@ export const TrackListItem = memo(function TrackListItem({
 	downloadState,
 }: TrackListItemProps) {
 	const theme = useTheme()
+	const glass = useGlass()
 	const dark = useColorScheme() === 'dark'
 	const isCurrentTrack = useIsCurrentTrack(data.uniqueKey)
 
@@ -138,13 +140,14 @@ export const TrackListItem = memo(function TrackListItem({
 		<Pressable
 			android_ripple={{}}
 			style={[
+				glass.row,
 				styles.rectButton,
 				{
 					backgroundColor: highlighted
 						? dark
 							? 'rgba(255, 255, 255, 0.12)'
 							: 'rgba(0, 0, 0, 0.12)'
-						: 'transparent',
+						: glass.row.backgroundColor,
 				},
 			]}
 			delayLongPress={500}
@@ -298,7 +301,9 @@ export const TrackListItem = memo(function TrackListItem({
 
 const styles = StyleSheet.create({
 	rectButton: {
-		paddingVertical: 4,
+		marginHorizontal: 8,
+		marginVertical: 3,
+		overflow: 'hidden',
 	},
 	surface: {
 		overflow: 'hidden',
@@ -308,11 +313,11 @@ const styles = StyleSheet.create({
 	itemContainer: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		paddingHorizontal: 8,
+		paddingHorizontal: 2,
 		paddingVertical: 6,
 	},
 	indexContainer: {
-		width: 35,
+		width: 32,
 		marginRight: 8,
 		alignItems: 'center',
 		justifyContent: 'center',

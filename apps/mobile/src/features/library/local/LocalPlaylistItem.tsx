@@ -2,9 +2,10 @@ import { useRouter } from 'expo-router'
 import { memo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
-import { Divider, Icon, Text, useTheme } from 'react-native-paper'
+import { Icon, Text, useTheme } from 'react-native-paper'
 
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
+import { useGlass } from '@/components/common/Glass'
 import { useLibraryGrid } from '@/features/library/shared/useLibraryGrid'
 import { LIST_ITEM_COVER_SIZE } from '@/theme/dimensions'
 import type { Playlist } from '@/types/core/media'
@@ -13,6 +14,7 @@ const LocalPlaylistItem = memo(
 	({ item }: { item: Playlist & { isToView?: boolean } }) => {
 		const { isGrid, coverSize } = useLibraryGrid()
 		const router = useRouter()
+		const glass = useGlass()
 		const { colors } = useTheme()
 		const isShared = !!item.shareId
 		const isRemote = item.type !== 'local' && item.type !== 'dynamic'
@@ -23,12 +25,8 @@ const LocalPlaylistItem = memo(
 					androidRipple={{}}
 					style={[
 						styles.rectButton,
-						isGrid && {
-							margin: 6,
-							padding: 8,
-							borderRadius: 16,
-							backgroundColor: colors.elevation.level1,
-						},
+						glass.row,
+						isGrid && { marginHorizontal: 6, marginVertical: 6, padding: 7 },
 					]}
 					onPress={() => {
 						router.navigate({
@@ -118,7 +116,6 @@ const LocalPlaylistItem = memo(
 						</View>
 					</View>
 				</Touchable>
-				{!isGrid && <Divider />}
 			</View>
 		)
 	},

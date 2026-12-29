@@ -2,9 +2,10 @@ import { useRouter } from 'expo-router'
 import { memo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Touchable } from 'react-native-gesture-handler'
-import { Divider, Icon, Text, useTheme } from 'react-native-paper'
+import { Icon, Text } from 'react-native-paper'
 
 import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
+import { useGlass } from '@/components/common/Glass'
 import { useLibraryGrid } from '@/features/library/shared/useLibraryGrid'
 import { LIST_ITEM_COVER_SIZE } from '@/theme/dimensions'
 import type { BilibiliCollection } from '@/types/apis/bilibili'
@@ -12,7 +13,7 @@ import type { BilibiliCollection } from '@/types/apis/bilibili'
 const CollectionListItem = memo(({ item }: { item: BilibiliCollection }) => {
 	const { isGrid, coverSize } = useLibraryGrid()
 	const router = useRouter()
-	const { colors } = useTheme()
+	const glass = useGlass()
 
 	return (
 		<View>
@@ -35,12 +36,8 @@ const CollectionListItem = memo(({ item }: { item: BilibiliCollection }) => {
 				}}
 				style={[
 					styles.rectButton,
-					isGrid && {
-						margin: 6,
-						padding: 8,
-						borderRadius: 16,
-						backgroundColor: colors.elevation.level1,
-					},
+					glass.row,
+					isGrid && { marginHorizontal: 6, marginVertical: 6, padding: 7 },
 				]}
 			>
 				<View>
@@ -89,7 +86,6 @@ const CollectionListItem = memo(({ item }: { item: BilibiliCollection }) => {
 					</View>
 				</View>
 			</Touchable>
-			{!isGrid && <Divider />}
 		</View>
 	)
 })

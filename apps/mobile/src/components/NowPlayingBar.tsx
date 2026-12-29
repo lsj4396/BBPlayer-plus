@@ -31,6 +31,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 
+import { useGlass } from '@/components/common/Glass'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import useSmoothProgress from '@/hooks/player/useSmoothProgress'
 import useStablePlaybackIndicator from '@/hooks/player/useStablePlaybackIndicator'
@@ -154,6 +155,7 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 		segments[0] === '(tabs)' || segments[0] === 'modal' ? tabBarHeight : 0
 
 	const nowPlayingBarStyle = useAppStore((s) => s.settings.nowPlayingBarStyle)
+	const glass = useGlass()
 	const pureWhiteBackground = useAppStore((s) => s.settings.pureWhiteBackground)
 
 	const finalPlayingIndicator = isPlaying ? 'pause' : 'play'
@@ -313,9 +315,10 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 							{
 								backgroundColor: pureWhiteBackground
 									? colors.background
-									: (backgroundColor ?? colors.elevation.level2),
-								borderColor: colors.outlineVariant,
-								borderWidth: pureWhiteBackground ? StyleSheet.hairlineWidth : 0,
+									: (backgroundColor ?? glass.bar),
+								borderColor: glass.panel.borderColor,
+								borderTopColor: glass.panel.borderTopColor,
+								borderWidth: StyleSheet.hairlineWidth,
 								paddingBottom: bottomPadding,
 								height:
 									nowPlayingBarStyle === 'bottom'

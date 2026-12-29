@@ -21,6 +21,7 @@ import { Searchbar, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
+import { GlassBackdrop, useGlass } from '@/components/common/Glass'
 import { alert } from '@/components/modals/AlertModal'
 import NativeTabPage from '@/components/NativeTabPage'
 import SkinAppbarBackground from '@/components/navigation/SkinAppbarBackground'
@@ -40,6 +41,7 @@ import {
 } from '@/utils/search'
 
 function SearchPageContent() {
+	const glass = useGlass()
 	const { colors } = useTheme()
 	const insets = useSafeAreaInsets()
 	const router = useRouter()
@@ -238,6 +240,7 @@ function SearchPageContent() {
 			style={[styles.container, { backgroundColor: colors.background }]}
 			behavior={Platform.OS === 'ios' ? 'padding' : undefined}
 		>
+			<GlassBackdrop />
 			<SkinAppbarBackground height={insets.top + 74} />
 			{searchFocused && (
 				<Pressable
@@ -276,7 +279,11 @@ function SearchPageContent() {
 					returnKeyType='search'
 					elevation={0}
 					mode='bar'
-					style={[styles.searchbar, { backgroundColor: colors.surfaceVariant }]}
+					style={[
+						glass.control,
+						styles.searchbar,
+						searchFocused && { borderColor: colors.primary },
+					]}
 					testID='search-bar'
 				/>
 			</View>
