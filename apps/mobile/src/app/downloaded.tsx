@@ -4,7 +4,6 @@ import { LegendList } from '@legendapp/list/react-native'
 import type { TrueSheet as TrueSheetType } from '@lodev09/react-native-true-sheet'
 import { useRouter } from 'expo-router'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Pressable } from 'react-native'
 import {
 	StyleSheet,
 	ToastAndroid,
@@ -13,16 +12,15 @@ import {
 	Alert,
 	PermissionsAndroid,
 } from 'react-native'
-import { Appbar, Divider, Surface, Text, useTheme } from 'react-native-paper'
+import { Appbar, Divider, Text, useTheme } from 'react-native-paper'
 import { Searchbar as SearchBar } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
-import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
 import { MenuView } from '@/components/common/FunctionalMenu'
 import IconButton from '@/components/common/IconButton'
 import QuickActions from '@/components/common/QuickActions'
-import UniversalCheckbox from '@/components/common/UniversalCheckbox'
+import SongRow from '@/components/common/SongRow'
 import { alert } from '@/components/modals/AlertModal'
 import ExportDownloadsProgressModal from '@/components/modals/settings/ExportDownloadsProgressModal'
 import { useTrackSelection } from '@/features/playlist/local/hooks/useTrackSelection'
@@ -36,13 +34,8 @@ import { useTracedQuery } from '@/hooks/utils/useTracedQuery'
 import { queryClient } from '@/lib/config/queryClient'
 import { enqueueTracks, startPlayback } from '@/lib/player/playbackSession'
 import { trackService } from '@/lib/services/trackService'
-import {
-	LIST_ITEM_COVER_SIZE,
-	LIST_ITEM_BORDER_RADIUS,
-} from '@/theme/dimensions'
 import { toastAndLogError } from '@/utils/error-handling'
 import * as Haptics from '@/utils/haptics'
-import { formatDurationToHHMMSS } from '@/utils/time'
 import toast from '@/utils/toast'
 
 const EXPORT_ICON = Icon.select({
@@ -152,19 +145,16 @@ function DownloadedItem({
 	])
 
 	return (
-		<Pressable
+		<SongRow
 			testID='downloaded-item'
-			android_ripple={{}}
-			style={[
-				styles.rectButton,
-				{
-					backgroundColor: isSelected
-						? theme.dark
-							? 'rgba(255, 255, 255, 0.12)'
-							: 'rgba(0, 0, 0, 0.12)'
-						: 'transparent',
-				},
-			]}
+			index={index}
+			trackKey={item.id}
+			title={track?.title ?? '未知曲目'}
+			cover={track?.artwork}
+			artist={track?.artist}
+			duration={track?.duration}
+			selected={isSelected}
+			selectMode={selectMode}
 			onPress={() => {
 				if (selectMode) {
 					toggleSelected(item.id)
@@ -180,84 +170,22 @@ function DownloadedItem({
 				}
 			}}
 		>
-			<Surface
-				style={styles.surface}
-				elevation={0}
-			>
-				<View style={styles.itemContainer}>
-					<View style={styles.indexContainer}>
-						{selectMode && (
-							<View style={styles.checkboxContainer}>
-								<UniversalCheckbox
-									status={isSelected ? 'checked' : 'unchecked'}
-								/>
-							</View>
-						)}
-						<View style={{ opacity: selectMode ? 0 : 1 }}>
-							<Text
-								variant='bodyMedium'
-								style={{ color: theme.colors.onSurfaceVariant }}
-							>
-								{index + 1}
-							</Text>
-						</View>
-					</View>
-
-					<CoverWithPlaceHolder
-						id={item.id}
-						cover={track?.artwork}
-						title={track?.title ?? '未知曲目'}
-						size={LIST_ITEM_COVER_SIZE}
+			{!selectMode && local && (
+				<QuickActions
+					track={local}
+					completed
+				/>
+			)}
+			{!selectMode && (
+				<MenuView {...menuActions}>
+					<IconButton
+						icon='dots-vertical'
+						size={20}
+						iconColor={theme.colors.onSurfaceVariant}
 					/>
-
-					<View style={styles.titleContainer}>
-						<Text
-							variant='bodySmall'
-							numberOfLines={1}
-						>
-							{track?.title ?? '未知曲目'}
-						</Text>
-						<View style={styles.detailsContainer}>
-							{track?.artist && (
-								<>
-									<Text
-										variant='bodySmall'
-										numberOfLines={1}
-									>
-										{track.artist}
-									</Text>
-									<Text
-										style={styles.dotSeparator}
-										variant='bodySmall'
-									>
-										•
-									</Text>
-								</>
-							)}
-							<Text variant='bodySmall'>
-								{track?.duration ? formatDurationToHHMMSS(track.duration) : ''}
-							</Text>
-						</View>
-					</View>
-
-					{!selectMode && local && (
-						<QuickActions
-							track={local}
-							completed
-						/>
-					)}
-					{!selectMode && (
-						<MenuView {...menuActions}>
-							<IconButton
-								icon='dots-vertical'
-								size={20}
-								iconColor={theme.colors.onSurfaceVariant}
-							/>
-						</MenuView>
-					)}
-				</View>
-			</Surface>
-		</Pressable>
+				</MenuView>
+			)}
+		</SongRow>
 	)
 }
 
@@ -635,32 +563,6 @@ const styles = StyleSheet.create({
 		borderBottomWidth: 1,
 		borderBottomColor: 'rgba(0,0,0,0.1)',
 	},
-	rectButton: { paddingVertical: 4 },
-	surface: {
-		overflow: 'hidden',
-		borderRadius: LIST_ITEM_BORDER_RADIUS,
-		backgroundColor: 'transparent',
-	},
-	itemContainer: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		paddingHorizontal: 8,
-		paddingVertical: 6,
-	},
-	indexContainer: {
-		width: 35,
-		marginRight: 8,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	checkboxContainer: { position: 'absolute' },
-	titleContainer: { marginLeft: 12, flex: 1, marginRight: 4 },
-	detailsContainer: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		marginTop: 2,
-	},
-	dotSeparator: { marginHorizontal: 4 },
 	emptyContainer: {
 		flex: 1,
 		alignItems: 'center',

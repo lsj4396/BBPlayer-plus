@@ -921,7 +921,7 @@ function LocalPlaylistContent({
 
 			if (action === 'liked') {
 				const added = await copyPlaylistTracks('liked', '', ids)
-				toast.show(
+				toast.success(
 					'已收藏 ' + added + ' 首，跳过 ' + (ids.length - added) + ' 首',
 				)
 
@@ -944,7 +944,7 @@ function LocalPlaylistContent({
 					playNext: false,
 				})
 
-				if (ok && !play) toast.show('已加入播放队列')
+				if (ok && !play) toast.success('已加入播放队列')
 
 				return
 			}
@@ -1268,7 +1268,7 @@ function LocalPlaylistContent({
 					// 拖拽调整的是自定义顺序，需要先切回去才能看到真实位置
 					if (isSorted) {
 						setSort(DEFAULT_PLAYLIST_SORT)
-						toast.info('已切换回自定义顺序')
+						toast.success('已切换回自定义顺序')
 					}
 
 					enterSelectMode()

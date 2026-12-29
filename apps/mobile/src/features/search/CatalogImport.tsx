@@ -94,7 +94,7 @@ export default function CatalogImport(props: Props | LocalSelection) {
 
 				if (!signal.aborted) {
 					close()
-					toast.show(
+					toast.success(
 						'已添加 ' +
 							count +
 							' 首，跳过 ' +
@@ -135,7 +135,7 @@ export default function CatalogImport(props: Props | LocalSelection) {
 
 			if (signal.aborted) return
 			close()
-			toast.show(`已导入 ${count} 首，跳过 ${result.total - count} 首`)
+			toast.success(`已导入 ${count} 首，跳过 ${result.total - count} 首`)
 		} catch {
 			if (!signal.aborted) setError('导入失败，请检查网络及目标歌单后重试')
 		} finally {

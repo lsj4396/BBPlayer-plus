@@ -3,18 +3,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import {
-	Appbar,
-	Checkbox,
-	Text,
-	TouchableRipple,
-	useTheme,
-} from 'react-native-paper'
+import { Appbar, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import Button from '@/components/common/Button'
-import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
 import { GlassBackdrop, useGlass } from '@/components/common/Glass'
+import SongRow from '@/components/common/SongRow'
 import { PlaylistPageSkeleton } from '@/features/playlist/skeletons/PlaylistSkeleton'
 import { playlistKeys } from '@/hooks/queries/db/playlist'
 import { trackKeys } from '@/hooks/queries/db/track'
@@ -172,47 +166,21 @@ function SongPicker({ id, source }: { id: string; source: 'netease' | 'qq' }) {
 							const checked = !excluded.has(index)
 
 							return (
-								<TouchableRipple
-									testID={`external-select-${index}`}
+								<SongRow
+									testID={'external-select-' + index}
+									index={index}
+									title={item.title}
+									artist={[item.artists.join(' / '), item.album]
+										.filter(Boolean)
+										.join(' · ')}
+									duration={Math.round(item.duration / 1000)}
+									cover={item.coverUrl}
+									selectMode
+									selected={checked}
 									disabled={saving}
-									accessibilityRole='checkbox'
-									accessibilityState={{ checked }}
-									accessibilityLabel={item.title}
+									label={item.title}
 									onPress={() => toggle(index)}
-									style={[glass.row, styles.item]}
-								>
-									<View
-										style={styles.row}
-										pointerEvents='none'
-									>
-										<Checkbox.Android
-											status={checked ? 'checked' : 'unchecked'}
-										/>
-										<CoverWithPlaceHolder
-											id={String(index)}
-											title={item.title}
-											cover={item.coverUrl}
-											size={44}
-										/>
-										<View style={styles.grow}>
-											<Text
-												variant='titleMedium'
-												numberOfLines={1}
-											>
-												{item.title}
-											</Text>
-											<Text
-												variant='bodySmall'
-												style={{ color: colors.onSurfaceVariant }}
-												numberOfLines={1}
-											>
-												{[item.artists.join(' / '), item.album]
-													.filter(Boolean)
-													.join(' · ')}
-											</Text>
-										</View>
-									</View>
-								</TouchableRipple>
+								/>
 							)
 						}}
 					/>
@@ -253,5 +221,4 @@ const styles = StyleSheet.create({
 	empty: { padding: 24, alignItems: 'center' },
 	summary: { margin: 16, paddingHorizontal: 14, paddingTop: 12, gap: 6 },
 	row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-	item: { marginHorizontal: 16, padding: 10, overflow: 'hidden' },
 })

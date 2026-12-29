@@ -227,6 +227,11 @@ const sections = {
 			['收藏夹', () => browse('fav')],
 		],
 	],
+	recent: [
+		'最近播放',
+		'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
+		() => historyPage(false, true),
+	],
 	liked: ['我喜欢', heartPath, () => listPage(db.lists[0])],
 	mine: [
 		'我的歌单',
@@ -2156,8 +2161,15 @@ async function downloads() {
 		if (id === viewId) empty('无法读取本机缓存', button('重试', downloads))
 	}
 }
-function historyPage(ranking = false) {
-	const bar = page(ranking ? '播放排行' : '', 'local', 1, historyPage, ranking)
+function historyPage(ranking = false, recent = false) {
+	const bar = page(
+		ranking ? '播放排行' : recent ? '最近播放' : '',
+		recent ? 'recent' : 'local',
+		1,
+		historyPage,
+		ranking,
+		recent,
+	)
 	if (!db.history.length) return empty('还没有播放记录')
 	bar.append(
 		button('清空记录', async () => {
@@ -2165,7 +2177,7 @@ function historyPage(ranking = false) {
 				record = null
 				db.history = []
 				save()
-				historyPage()
+				historyPage(false, recent)
 			}
 		}),
 	)
@@ -2203,7 +2215,9 @@ function historyPage(ranking = false) {
 	view.append(el)
 	const tracks = Array.from(latest.values()).reverse()
 	bar.append(
-		button(ranking ? '按时间查看' : '播放排行', () => historyPage(!ranking)),
+		button(ranking ? '按时间查看' : '播放排行', () =>
+			historyPage(!ranking, recent),
+		),
 	)
 	if (ranking) tracks.sort((a, b) => count.get(key(b)) - count.get(key(a)))
 	showRows(tracks, { playCounts: ranking ? count : null })

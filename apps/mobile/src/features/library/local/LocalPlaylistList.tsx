@@ -195,6 +195,43 @@ const LocalPlaylistListComponent = memo(() => {
 					</View>
 				</TouchableRipple>
 			</View>
+			<TouchableRipple
+				testID='library-recent'
+				accessibilityRole='button'
+				accessibilityLabel='最近播放'
+				onPress={() => router.push('/playlist/recently?order=recent')}
+				style={[
+					glass.row,
+					{ marginVertical: 4, borderRadius: 16, overflow: 'hidden' },
+				]}
+			>
+				<View
+					style={{
+						flexDirection: 'row',
+						alignItems: 'center',
+						gap: 12,
+						paddingHorizontal: 16,
+						paddingVertical: 12,
+					}}
+				>
+					<PaperIcon
+						source='history'
+						size={24}
+						color={colors.primary}
+					/>
+					<Text
+						variant='titleSmall'
+						style={{ flex: 1 }}
+					>
+						最近播放
+					</Text>
+					<PaperIcon
+						source='chevron-right'
+						size={20}
+						color={colors.onSurfaceVariant}
+					/>
+				</View>
+			</TouchableRipple>
 			<View style={styles.headerContainer}>
 				<Text
 					variant='titleMedium'

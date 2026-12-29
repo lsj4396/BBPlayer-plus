@@ -72,6 +72,7 @@ export const useSmartFetchLyrics = (enable: boolean, track?: Track) => {
 	// oxlint-disable-next-line @tanstack/query/exhaustive-deps -- 同一 uniqueKey 的歌词是唯一缓存实体，track 仅供缓存未命中时获取歌词。
 	return useTracedQuery({
 		span: { name: 'lyrics.get' },
+		meta: { silent: true },
 		// 缓存以曲目唯一标识为准，保证编辑、清除和偏移量调整写入的
 		// lyricsQueryKeys.smartFetchLyrics(uniqueKey) 能立即更新当前歌词页。
 		queryKey: lyricsQueryKeys.smartFetchLyrics(track?.uniqueKey),

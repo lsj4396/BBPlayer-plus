@@ -1,23 +1,87 @@
-import { useRouter } from 'expo-router'
+import { useRouter, useLocalSearchParams } from 'expo-router'
 import { useCallback, useMemo } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { FlatList, StyleSheet, View } from 'react-native'
 import { Appbar, Text, useTheme } from 'react-native-paper'
 
+import { playFromList } from '@/components/common/QuickActions'
 import PlaylistDetailLayout from '@/components/layout/PlaylistDetailLayout'
+import { HistoryListItem } from '@/features/history/HistoryListItem'
 import { PlaylistError } from '@/features/playlist/local/components/PlaylistError'
 import { PlaylistHeader } from '@/features/playlist/remote/components/PlaylistHeader'
-import { TrackList } from '@/features/playlist/remote/components/RemoteTrackList'
+import { TrackListItem } from '@/features/playlist/remote/components/PlaylistItem'
 import { usePlaylistMenu } from '@/features/playlist/remote/hooks/usePlaylistMenu'
 import { useTrackSelection } from '@/features/playlist/remote/hooks/useTrackSelection'
 import { PlaylistPageSkeleton } from '@/features/playlist/skeletons/PlaylistSkeleton'
-import { useMostPlayedTracks } from '@/hooks/queries/playHistory'
+import {
+	useMostPlayedTracks,
+	useRecentTracks,
+} from '@/hooks/queries/playHistory'
 import { useScreenTransitionReady } from '@/hooks/router/useScreenTransitionReady'
 import { usePlaylistBackgroundColor } from '@/hooks/ui/usePlaylistBackgroundColor'
-import type { BilibiliTrack, Track } from '@/types/core/media'
+import { isPlayableTrack } from '@/lib/utils/isPlayableTrack'
+import type { BilibiliTrack } from '@/types/core/media'
 import { addToQueue } from '@/utils/player'
 import toast from '@/utils/toast'
 
 export default function RecentlyPlayedPage() {
+	const { order } = useLocalSearchParams<{ order?: string }>()
+
+	return order === 'recent' ? <RecentList /> : <FrequentList />
+}
+
+function RecentList() {
+	const router = useRouter()
+	const { colors } = useTheme()
+	const { data, isPending, isError, refetch, isRefetching } = useRecentTracks()
+
+	return (
+		<View style={{ flex: 1, backgroundColor: colors.background }}>
+			<Appbar.Header>
+				<Appbar.BackAction onPress={() => router.back()} />
+				<Appbar.Content title='最近播放' />
+				<Appbar.Action
+					icon='playlist-play'
+					accessibilityLabel='播放全部'
+					disabled={!data?.some((row) => isPlayableTrack(row.track))}
+					onPress={() => {
+						if (data?.length)
+							void addToQueue({
+								tracks: data.map((row) => row.track).filter(isPlayableTrack),
+								playNow: true,
+								clearQueue: true,
+								playNext: false,
+							})
+					}}
+				/>
+			</Appbar.Header>
+			{isPending ? (
+				<PlaylistPageSkeleton animate />
+			) : (
+				<FlatList
+					data={data ?? []}
+					refreshing={isRefetching}
+					onRefresh={() => void refetch()}
+					contentContainerStyle={{ paddingBottom: 100 }}
+					keyExtractor={(row) => row.track.uniqueKey}
+					renderItem={({ item, index }) => (
+						<HistoryListItem
+							item={item}
+							tracks={data ?? []}
+							index={index}
+						/>
+					)}
+					ListEmptyComponent={
+						<Text style={{ textAlign: 'center', padding: 24 }}>
+							{isError ? '读取失败，请下拉重试' : '暂无播放记录'}
+						</Text>
+					}
+				/>
+			)}
+		</View>
+	)
+}
+
+function FrequentList() {
 	const isListReady = useScreenTransitionReady()
 	const router = useRouter()
 	const theme = useTheme()
@@ -63,16 +127,6 @@ export default function RecentlyPlayedPage() {
 		[],
 	)
 
-	const handlePlay = useCallback(async (track: Track) => {
-		await addToQueue({
-			tracks: [track],
-			playNow: true,
-			clearQueue: false,
-			startFromKey: track.uniqueKey,
-			playNext: false,
-		})
-	}, [])
-
 	const handlePlayAll = useCallback(async () => {
 		if (!tracksData) {
 			toast.error('没有可播放的歌曲')
@@ -80,20 +134,19 @@ export default function RecentlyPlayedPage() {
 			return
 		}
 
-		const playlistTracks = tracksData.map((item) => item.track)
+		const playlistTracks = tracks.filter(isPlayableTrack)
+
+		if (!playlistTracks.length) return toast.error('没有可播放的歌曲')
+
 		await addToQueue({
 			tracks: playlistTracks,
 			playNow: true,
 			clearQueue: true,
 			playNext: false,
 		})
-	}, [tracksData])
+	}, [tracksData, tracks])
 
 	const trackMenuItems = usePlaylistMenu(playTrack)
-
-	const bilibiliTracks = useMemo(() => {
-		return tracks as BilibiliTrack[]
-	}, [tracks])
 
 	if (isPending || !isListReady) {
 		return <PlaylistPageSkeleton animate={isListReady} />
@@ -141,12 +194,37 @@ export default function RecentlyPlayedPage() {
 							</View>
 						</View>
 					) : (
-						<TrackList
-							tracks={bilibiliTracks}
-							playTrack={handlePlay}
-							trackMenuItems={trackMenuItems}
-							selection={selection}
-							ListHeaderComponent={listHeader}
+						<FlatList
+							data={tracks}
+							ListHeaderComponent={listHeader ?? undefined}
+							keyExtractor={(track) => track.uniqueKey}
+							contentContainerStyle={{ paddingBottom: 100 }}
+							extraData={selection}
+							renderItem={({ item, index }) => (
+								<TrackListItem
+									index={index}
+									actionTrack={item}
+									data={{
+										id: item.id,
+										uniqueKey: item.uniqueKey,
+										title: item.title,
+										cover: item.coverUrl ?? undefined,
+										artistName: item.artist?.name,
+										duration: item.duration,
+									}}
+									menuItems={
+										item.source === 'bilibili' && isPlayableTrack(item)
+											? trackMenuItems(item)
+											: []
+									}
+									disabled={!isPlayableTrack(item)}
+									onTrackPress={() => void playFromList(tracks, item)}
+									isSelected={selected.has(item.id)}
+									selectMode={selectMode}
+									toggleSelected={toggle}
+									enterSelectMode={enterSelectMode}
+								/>
+							)}
 						/>
 					)
 				}

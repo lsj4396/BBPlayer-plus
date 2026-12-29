@@ -403,7 +403,14 @@ private fun readLyrics(
 ): String? {
     return try {
         val lyricsDir = File(context.filesDir, "lyrics")
-        val lyricFile = File(lyricsDir, "${id.replace("::", "--")}.json")
+        val name = if (id.startsWith("external::")) {
+            // 同步 mobile 的 lyricFileName，避免将外链 JSON 用作路径。
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(id.toByteArray(Charsets.UTF_8))
+            "external-" + digest.joinToString("") { "%02x".format(it) } + ".json"
+        } else {
+            id.replace("::", "--") + ".json"
+        }
+        val lyricFile = File(lyricsDir, name)
         NativeLog.debug(
             LogTags.EXPORT,
             "export.lyrics.check_started",

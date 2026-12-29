@@ -34,6 +34,7 @@ import {
 	traceOperationResult,
 	traceSpan,
 } from '@/lib/tracing'
+import { lyricFileName } from '@/lib/utils/lyricFileName'
 import { sameSongTitle } from '@/lib/utils/songTitle'
 import type { BilibiliTrack, Track } from '@/types/core/media'
 import type {
@@ -213,7 +214,7 @@ class LyricService {
 		const lyricFile = new FileSystem.File(
 			FileSystem.Paths.document,
 			'lyrics',
-			`${track.uniqueKey.replaceAll('::', '--')}.json`,
+			lyricFileName(track.uniqueKey),
 		)
 
 		const fetchFromNetwork = (): ResultAsync<LyricFileData, CustomError> => {
@@ -399,7 +400,7 @@ class LyricService {
 			const lyricFile = new FileSystem.File(
 				FileSystem.Paths.document,
 				'lyrics',
-				`${uniqueKey.replaceAll('::', '--')}.json`,
+				lyricFileName(uniqueKey),
 			)
 
 			lyricFile.parentDirectory.create({

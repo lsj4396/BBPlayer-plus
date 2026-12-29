@@ -64,11 +64,11 @@ export const QUALITY_MESSAGES = {
 } as const
 
 export function showQualityMessage(message: AudioQualityMessage) {
-	if (message.description) {
-		toast.info(message.message, { description: message.description })
-
-		return
+	if (
+		message === QUALITY_MESSAGES.switchFailed ||
+		message === QUALITY_MESSAGES.preferenceWriteFailed ||
+		message === QUALITY_MESSAGES.loadFailed
+	) {
+		toast.error(message.message, { description: message.description })
 	}
-
-	toast.info(message.message)
 }

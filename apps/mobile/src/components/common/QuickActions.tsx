@@ -15,6 +15,7 @@ import { queryClient } from '@/lib/config/queryClient'
 import { playlistFacade } from '@/lib/facades/playlist'
 import { syncFacade } from '@/lib/facades/syncBilibiliPlaylist'
 import { playlistService } from '@/lib/services/playlistService'
+import { isPlayableTrack } from '@/lib/utils/isPlayableTrack'
 import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import { listQueue } from '@/lib/utils/listQueue'
 import type { Track } from '@/types/core/media'
@@ -26,9 +27,7 @@ let selectionId = 0
 export async function playFromList(tracks: readonly Track[], selected: Track) {
 	const id = ++selectionId
 
-	const playable = tracks.filter(
-		(t) => t.source !== 'bilibili' || t.bilibiliMetadata.videoIsValid,
-	)
+	const playable = tracks.filter(isPlayableTrack)
 
 	const queue = listQueue(playable, selected, (t) => t.uniqueKey)
 
@@ -143,15 +142,15 @@ export async function runQuick(track: Track, action: QuickAction) {
 			return
 		}
 
-		if (hasLocalAudio(track)) return toast.show('已在本地')
+		if (hasLocalAudio(track)) return toast.success('已在本地')
 		const url = getInternalPlayUri(track)
 
 		if (!url) throw Error('没有可用的下载地址')
 		const state = (await Orpheus.getDownloadStatusByIds([id]))[id]
 
-		if (state === DownloadState.COMPLETED) return toast.show('已下载')
+		if (state === DownloadState.COMPLETED) return toast.success('已下载')
 
-		if (isBusy(state)) return toast.show('下载任务已存在')
+		if (isBusy(state)) return toast.success('下载任务已存在')
 		await Orpheus.downloadTrack({
 			id,
 			url,

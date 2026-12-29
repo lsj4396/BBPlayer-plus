@@ -15,7 +15,6 @@ import { View } from 'react-native'
 import {
 	GestureDetector,
 	GestureHandlerRootView,
-	Touchable,
 	usePanGesture,
 } from 'react-native-gesture-handler'
 import { Text, useTheme } from 'react-native-paper'
@@ -26,9 +25,9 @@ import Animated, {
 
 import { MenuView } from '@/components/common/FunctionalMenu'
 import IconButton from '@/components/common/IconButton'
+import SongRow from '@/components/common/SongRow'
 import { alert } from '@/components/modals/AlertModal'
 import useCurrentTrackIdHook from '@/hooks/player/useCurrentTrackId'
-import { useIsCurrentTrack } from '@/hooks/player/useIsCurrentTrack'
 import { usePlayerQueue, useShuffleMode } from '@/hooks/queries/orpheus'
 import useAppStore from '@/hooks/stores/useAppStore'
 import { useModalStore } from '@/hooks/stores/useModalStore'
@@ -79,9 +78,6 @@ const TrackItem = memo(
 		isDragging: boolean
 		index: number
 	}) => {
-		const colors = useTheme().colors
-		const isCurrentTrack = useIsCurrentTrack(track.id)
-
 		const dragPan = usePanGesture({
 			activateAfterLongPress: 300,
 			runOnJS: true,
@@ -95,65 +91,30 @@ const TrackItem = memo(
 				<View
 					collapsable={false}
 					style={{
-						backgroundColor: isCurrentTrack
-							? colors.elevation.level5
-							: undefined,
 						overflow: 'hidden',
 						height: ROW_HEIGHT,
 						opacity: isDragging ? 0.35 : 1,
-						flexDirection: 'row',
-						alignItems: 'center',
 					}}
 				>
-					<Touchable
-						style={{ flex: 1 }}
-						focusable
-						accessibilityRole='button'
-						accessibilityLabel={track.title}
-						testID={`player-queue-track-${index}`}
-						androidRipple={{}}
+					<SongRow
+						compact
+						index={index}
+						trackKey={track.id}
+						title={track.title ?? '未知曲目'}
+						artist={track.artist}
+						duration={track.duration}
+						cover={track.artwork}
+						label={track.title}
+						testID={'player-queue-track-' + index}
 						onPress={() => onSwitchTrack(index)}
 					>
-						<View
-							style={{
-								flexDirection: 'row',
-								alignItems: 'center',
-								justifyContent: 'space-between',
-								padding: 8,
-								flex: 1,
-							}}
-						>
-							<View
-								style={{
-									paddingRight: 0,
-									flex: 1,
-									marginLeft: 12,
-									flexDirection: 'column',
-								}}
-							>
-								<Text
-									variant='bodyMedium'
-									numberOfLines={1}
-									style={{ fontWeight: 'bold' }}
-								>
-									{track.title}
-								</Text>
-								<Text
-									variant='bodySmall'
-									style={{ fontWeight: 'thin' }}
-									numberOfLines={1}
-								>
-									{track.artist ?? '未知作者'}
-								</Text>
-							</View>
-						</View>
-					</Touchable>
-					<IconButton
-						testID={`player-queue-remove-track-${index}`}
-						icon='close-circle-outline'
-						size={24}
-						onPress={() => onRemoveTrack(index)}
-					/>
+						<IconButton
+							testID={`player-queue-remove-track-${index}`}
+							icon='close-circle-outline'
+							size={24}
+							onPress={() => onRemoveTrack(index)}
+						/>
+					</SongRow>
 				</View>
 			</GestureDetector>
 		)

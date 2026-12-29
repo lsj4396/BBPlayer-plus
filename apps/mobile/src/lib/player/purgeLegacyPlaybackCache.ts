@@ -52,7 +52,7 @@ export async function purgeLegacyPlaybackCache(): Promise<void> {
 			'storage.music_cache_bytes': cachedBytes,
 		})
 
-		toast.show('已清理旧版本的在线播放缓存', {
+		toast.success('已清理旧版本的在线播放缓存', {
 			description:
 				'旧缓存会导致部分歌曲播放失败（报错 2000）。请彻底关闭应用（从最近任务中划掉）后重新打开',
 			duration: 15_000,

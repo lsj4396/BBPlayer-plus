@@ -253,7 +253,6 @@ export default function Discovery({ onSearch }: { onSearch: () => void }) {
 	const [available, setAvailable] = useState(width - 32)
 	const size = Math.max(1, Math.floor((available - 10 * (across - 1)) / across))
 	const browse = useBrowse()
-	const router = useRouter()
 
 	const highlights = [...(charts.data ?? [])]
 		.sort(
@@ -293,11 +292,6 @@ export default function Discovery({ onSearch }: { onSearch: () => void }) {
 						go: () => browse(source, 'popular'),
 					},
 					{ label: '搜歌单', icon: 'text-search', go: onSearch },
-					{
-						label: '最近播放',
-						icon: 'history',
-						go: () => router.push('/playlist/recently'),
-					},
 				].map((shortcut) => (
 					<Pressable
 						testID={'discover-' + shortcut.icon}

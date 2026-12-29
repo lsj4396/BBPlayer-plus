@@ -181,11 +181,11 @@ button:disabled {
 	width: 21px;
 	height: 21px;
 }
-#nav [data-section='liked'],
+#nav [data-section='recent'],
 #nav [data-section='settings'] {
 	margin-top: 30px;
 }
-#nav [data-section='liked']::after,
+#nav [data-section='recent']::after,
 #nav [data-section='settings']::after {
 	content: '';
 	position: absolute;

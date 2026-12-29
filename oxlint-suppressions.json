@@ -137,11 +137,6 @@
       "count": 2
     }
   },
-  "apps/mobile/src/app/playlist/recently/index.tsx": {
-    "anti-slop/require-safety-comment-for-type-assertion": {
-      "count": 1
-    }
-  },
   "apps/mobile/src/app/playlist/remote/collection/[id].tsx": {
     "anti-slop/no-runtime-typeof": {
       "count": 2
@@ -358,14 +353,6 @@
   "apps/mobile/src/hooks/queries/db/track.ts": {
     "anti-slop/require-safety-comment-for-type-assertion": {
       "count": 1
-    }
-  },
-  "apps/mobile/src/hooks/queries/playHistory.ts": {
-    "anti-slop/no-chained-type-assertions": {
-      "count": 1
-    },
-    "anti-slop/require-safety-comment-for-type-assertion": {
-      "count": 2
     }
   },
   "apps/mobile/src/hooks/stores/playbackContextStore.ts": {

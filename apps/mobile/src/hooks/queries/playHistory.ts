@@ -1,10 +1,9 @@
-import { count, sql } from 'drizzle-orm'
+import { count, desc, max, sql } from 'drizzle-orm'
 
 import { useTracedQuery } from '@/hooks/utils/useTracedQuery'
 import drizzleDb from '@/lib/db/db'
 import * as schema from '@/lib/db/schema'
 import { trackService } from '@/lib/services/trackService'
-import type { Track } from '@/types/core/media'
 
 export const playHistoryKeys = {
 	all: ['playHistory'] as const,
@@ -64,17 +63,13 @@ async function fetchPlayHistoryByDate(dateStr: string) {
 		orderBy: { startTime: 'desc' },
 	})
 
-	return historyRows
-		.filter((row) => row.track !== null && row.track !== undefined)
-		.map((row) => {
-			const track = row.track as unknown as Track
+	return historyRows.flatMap((row) => {
+		const track = trackService.formatTrack(row.track)
 
-			return {
-				...track,
-				historyId: row.id,
-				playedAt: row.startTime,
-			}
-		})
+		return track
+			? [{ ...track, historyId: row.id, playedAt: row.startTime }]
+			: []
+	})
 }
 
 export const usePlayHistoryByDate = (dateStr: string) => {
@@ -109,5 +104,42 @@ export const useMostPlayedTracks = (days: number, limit: number) => {
 		enabled: true,
 		networkMode: 'always',
 		staleTime: 60 * 1000,
+	})
+}
+
+// 先按曲目聚合，再按最后播放时间排序，避免重复播放挤掉其他歌曲。
+export function useRecentTracks() {
+	return useTracedQuery({
+		span: { name: 'play_history.recent' },
+		queryKey: [...playHistoryKeys.all, 'recent'],
+		networkMode: 'always',
+		staleTime: 0,
+		queryFn: async () => {
+			const history = schema.playHistory
+
+			const rows = await drizzleDb
+				.select({ id: history.trackId, playCount: count() })
+				.from(history)
+				.groupBy(history.trackId)
+				.orderBy(desc(max(history.startTime)), desc(max(history.id)))
+				.limit(100)
+
+			if (!rows.length) return []
+
+			const tracks = await drizzleDb.query.tracks.findMany({
+				where: { id: { in: rows.map((r) => r.id) } },
+				with: { artist: true, bilibiliMetadata: true, localMetadata: true },
+			})
+
+			const byId = new Map(
+				tracks.map((track) => [track.id, trackService.formatTrack(track)]),
+			)
+
+			return rows.flatMap(({ id, playCount }) => {
+				const track = byId.get(id)
+
+				return track ? [{ track, playCount }] : []
+			})
+		},
 	})
 }

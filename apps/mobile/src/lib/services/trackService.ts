@@ -1026,12 +1026,7 @@ export class TrackService {
 	> {
 		const { days, limit } = options
 
-		// Calculate cutoff timestamp in seconds
-		const cutoffTimeS = Math.floor(
-			(Date.now() - days * 24 * 60 * 60 * 1000) / 1000,
-		)
-
-		const normalizedStartTime = schema.playHistory.startTime
+		const cutoffTimeMs = Date.now() - days * 24 * 60 * 60 * 1000
 
 		// Subquery: aggregate total duration played per track
 		const durationSumSql = this.db
@@ -1042,7 +1037,7 @@ export class TrackService {
 				),
 			})
 			.from(schema.playHistory)
-			.where(sql`${normalizedStartTime} >= ${cutoffTimeS}`)
+			.where(sql`${schema.playHistory.startTime} >= ${cutoffTimeMs}`)
 			.groupBy(schema.playHistory.trackId)
 			.as('duration_sums')
 

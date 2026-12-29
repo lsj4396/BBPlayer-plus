@@ -2,25 +2,16 @@ import { DownloadState } from '@bbplayer/orpheus'
 import { Icon as ExpoIcon } from '@expo/ui'
 import { memo, useCallback } from 'react'
 import { Pressable } from 'react-native'
-import { Easing, StyleSheet, useColorScheme, View } from 'react-native'
+import { Easing, StyleSheet, View } from 'react-native'
 import { usePanGesture, GestureDetector } from 'react-native-gesture-handler'
-import { Icon, Surface, useTheme } from 'react-native-paper'
+import { Icon, useTheme } from 'react-native-paper'
 import TextTicker from 'react-native-text-ticker'
 
-import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
-import { useGlass } from '@/components/common/Glass'
 import QuickActions from '@/components/common/QuickActions'
-import UniversalCheckbox from '@/components/common/UniversalCheckbox'
-import { VariantPlainText } from '@/components/common/VariantPlainText'
-import useIsCurrentTrack from '@/hooks/player/useIsCurrentTrack'
-import {
-	LIST_ITEM_COVER_SIZE,
-	LIST_ITEM_BORDER_RADIUS,
-} from '@/theme/dimensions'
+import SongRow from '@/components/common/SongRow'
 import type { Playlist, Track } from '@/types/core/media'
 import { resolveTrackCover } from '@/utils/imageUrl'
 import { storage } from '@/utils/mmkv'
-import { formatDurationToHHMMSS } from '@/utils/time'
 
 export interface TrackMenuItem {
 	title: string
@@ -82,11 +73,6 @@ export const TrackListItem = memo(function TrackListItem({
 	downloadState,
 }: TrackListItemProps) {
 	const theme = useTheme()
-	const glass = useGlass()
-	const dark = useColorScheme() === 'dark'
-	const isCurrentTrack = useIsCurrentTrack(data.uniqueKey)
-
-	const highlighted = (isCurrentTrack && !selectMode) || isSelected
 
 	const dragPan = usePanGesture({
 		activateAfterLongPress: 200,
@@ -137,20 +123,40 @@ export const TrackListItem = memo(function TrackListItem({
 	])
 
 	return (
-		<Pressable
-			android_ripple={{}}
-			style={[
-				glass.row,
-				styles.rectButton,
-				{
-					backgroundColor: highlighted
-						? dark
-							? 'rgba(255, 255, 255, 0.12)'
-							: 'rgba(0, 0, 0, 0.12)'
-						: glass.row.backgroundColor,
-				},
-			]}
-			delayLongPress={500}
+		<SongRow
+			index={index}
+			trackKey={data.uniqueKey}
+			title={data.title}
+			showCover={showCoverImage}
+			selectMode={selectMode}
+			selected={isSelected}
+			duration={data.duration}
+			artist={
+				storage.getString(`songArtist:${data.uniqueKey}`) || data.artist?.name
+			}
+			cover={
+				downloadState === DownloadState.COMPLETED
+					? resolveTrackCover(data.uniqueKey, data.coverUrl)
+					: data.coverUrl
+			}
+			status={renderDownloadStatus()}
+			extra={
+				!selectMode &&
+				data.source === 'bilibili' &&
+				data.bilibiliMetadata.mainTrackTitle &&
+				data.bilibiliMetadata.mainTrackTitle !== data.title &&
+				playlist.type !== 'multi_page' && (
+					<TextTicker
+						style={{ ...theme.fonts.bodySmall }}
+						loop
+						animationType='scroll'
+						duration={130 * data.bilibiliMetadata.mainTrackTitle.length}
+						easing={(value) => Easing.linear(value)}
+					>
+						{data.bilibiliMetadata.mainTrackTitle}
+					</TextTicker>
+				)
+			}
 			disabled={disabled}
 			testID={`track-item-${index}`}
 			onPress={() => {
@@ -167,178 +173,44 @@ export const TrackListItem = memo(function TrackListItem({
 				enterSelectMode(data.id)
 			}}
 		>
-			<Surface
-				style={styles.surface}
-				elevation={0}
-			>
-				<View style={styles.itemContainer}>
-					{/* Index Number & Checkbox Container */}
-					<View style={styles.indexContainer}>
-						{selectMode && (
-							<View style={styles.checkboxContainer}>
-								<UniversalCheckbox
-									status={isSelected ? 'checked' : 'unchecked'}
-								/>
-							</View>
-						)}
-
-						{/* 序号也是 */}
-						<View style={{ opacity: selectMode ? 0 : 1 }}>
-							<VariantPlainText
-								variant='bodyMedium'
-								style={{ color: theme.colors.onSurfaceVariant }}
-							>
-								{String(index + 1)}
-							</VariantPlainText>
-						</View>
-					</View>
-
-					{/* Cover Image */}
-					{showCoverImage ? (
-						<CoverWithPlaceHolder
-							id={data.id}
-							cover={
-								downloadState === DownloadState.COMPLETED
-									? resolveTrackCover(data.uniqueKey, data.coverUrl)
-									: data.coverUrl
-							}
-							title={data.title}
-							size={LIST_ITEM_COVER_SIZE}
-						/>
-					) : null}
-
-					{/* Title and Details */}
-					<View style={styles.titleContainer}>
-						<VariantPlainText
-							variant='bodySmall'
-							numberOfLines={selectMode ? 1 : 2}
-						>
-							{data.title}
-						</VariantPlainText>
-						<View style={styles.detailsContainer}>
-							{/* Display Artist if available */}
-							{data.artist && (
-								<>
-									<VariantPlainText
-										variant='bodySmall'
-										numberOfLines={1}
-									>
-										{storage.getString(`songArtist:${data.uniqueKey}`) ||
-											data.artist.name ||
-											'未知'}
-									</VariantPlainText>
-									<VariantPlainText
-										style={styles.dotSeparator}
-										variant='bodySmall'
-									>
-										•
-									</VariantPlainText>
-								</>
-							)}
-							{/* Display Duration */}
-							<VariantPlainText variant='bodySmall'>
-								{data.duration ? formatDurationToHHMMSS(data.duration) : ''}
-							</VariantPlainText>
-							{/* 显示下载状态 */}
-							{renderDownloadStatus()}
-						</View>
-						{/* 显示主视频标题（如果是分 p） — selectMode 下隐藏以固定高度 */}
-						{!selectMode &&
-							data.source === 'bilibili' &&
-							data.bilibiliMetadata.mainTrackTitle &&
-							data.bilibiliMetadata.mainTrackTitle !== data.title &&
-							playlist.type !== 'multi_page' && (
-								<TextTicker
-									style={{ ...theme.fonts.bodySmall }}
-									loop
-									animationType='scroll'
-									duration={130 * data.bilibiliMetadata.mainTrackTitle.length}
-									easing={(value) => Easing.linear(value)}
-								>
-									{data.bilibiliMetadata.mainTrackTitle}
-								</TextTicker>
-							)}
-					</View>
-
-					{!selectMode && !disabled && <QuickActions track={data} />}
-					{!disabled && (
-						<View>
-							{selectMode ? (
-								// 没有传入拖拽回调（如排序视图、只读共享歌单）时不显示拖拽手柄
-								onDragStart && playlist.type === 'local' && !isSearching ? (
-									<GestureDetector gesture={dragPan}>
-										<View style={styles.menuButton}>
-											<Icon
-												source='drag-vertical'
-												size={20}
-												color={theme.colors.onSurfaceVariant}
-											/>
-										</View>
-									</GestureDetector>
-								) : null
-							) : (
-								<Pressable
-									testID='track-item-menu'
-									android_ripple={{}}
-									style={styles.menuButton}
-									disabled={!onMenuPress}
-									onPress={() => onMenuPress?.()}
-								>
+			{!selectMode && !disabled && <QuickActions track={data} />}
+			{!disabled && (
+				<View>
+					{selectMode ? (
+						// 没有传入拖拽回调（如排序视图、只读共享歌单）时不显示拖拽手柄
+						onDragStart && playlist.type === 'local' && !isSearching ? (
+							<GestureDetector gesture={dragPan}>
+								<View style={styles.menuButton}>
 									<Icon
-										source='dots-vertical'
+										source='drag-vertical'
 										size={20}
-										color={theme.colors.primary}
+										color={theme.colors.onSurfaceVariant}
 									/>
-								</Pressable>
-							)}
-						</View>
+								</View>
+							</GestureDetector>
+						) : null
+					) : (
+						<Pressable
+							testID='track-item-menu'
+							android_ripple={{}}
+							style={styles.menuButton}
+							disabled={!onMenuPress}
+							onPress={() => onMenuPress?.()}
+						>
+							<Icon
+								source='dots-vertical'
+								size={20}
+								color={theme.colors.primary}
+							/>
+						</Pressable>
 					)}
 				</View>
-			</Surface>
-		</Pressable>
+			)}
+		</SongRow>
 	)
 })
 
 const styles = StyleSheet.create({
-	rectButton: {
-		marginHorizontal: 8,
-		marginVertical: 3,
-		overflow: 'hidden',
-	},
-	surface: {
-		overflow: 'hidden',
-		borderRadius: LIST_ITEM_BORDER_RADIUS,
-		backgroundColor: 'transparent',
-	},
-	itemContainer: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		paddingHorizontal: 2,
-		paddingVertical: 6,
-	},
-	indexContainer: {
-		width: 32,
-		marginRight: 8,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	checkboxContainer: {
-		position: 'absolute',
-	},
-	titleContainer: {
-		marginLeft: 12,
-		flex: 1,
-		marginRight: 4,
-	},
-	detailsContainer: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		marginTop: 2,
-		flexWrap: 'wrap',
-	},
-	dotSeparator: {
-		marginHorizontal: 4,
-	},
 	menuButton: {
 		borderRadius: 99999,
 		padding: 10,

@@ -146,7 +146,18 @@ async function start(t, data = {}, handlers = {}) {
 test('按最近一次播放排序，排行次数不改变收藏的歌手名', async (t) => {
 	const history = [1, 2, 1].map((i, n) => ({ t: song(i), date: n, seconds: 1 }))
 	const lists = [{ name: '我喜欢', items: [] }]
-	const { nav, click, all } = await start(t, { history, lists })
+	const { nav, click, all, one } = await start(t, { history, lists })
+
+	assert.equal(
+		one('[data-section=recent]').nextElementSibling.dataset.section,
+		'liked',
+	)
+	await nav('recent')
+	assert.equal(one('#nav [aria-current]').dataset.section, 'recent')
+	assert.deepEqual(
+		all('.row b').map((b) => b.textContent),
+		['曲目1', '曲目2'],
+	)
 	await nav('local')
 	await click('#sections button:last-child')
 	assert.deepEqual(

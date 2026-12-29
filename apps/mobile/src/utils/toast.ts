@@ -24,12 +24,10 @@ const show = (message: string, options?: Options) => {
 const success = (message: string, options?: Options) => {
 	void Haptics.performHaptics(Haptics.AndroidHaptics.Confirm)
 
-	return sonner.success(message, {
-		description: options?.description,
-		duration: options?.duration,
-		id: options?.id,
-		action: options?.action,
-	})
+	// 静默完成操作，同时收起同 ID 的进度提示。保留带撤销等操作的通知。
+	if (options?.action) return show(message, options)
+
+	if (options?.id != null) sonner.dismiss(options.id)
 }
 
 const error = (message: string, options?: Options) => {

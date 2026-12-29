@@ -1,9 +1,8 @@
-import { Image } from 'expo-image'
 import { useIsFocused } from 'expo-router'
 import type { ReactElement } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FlatList, Modal, View } from 'react-native'
-import { Appbar, Text, TouchableRipple, useTheme } from 'react-native-paper'
+import { Appbar, Text, useTheme } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import Button from '@/components/common/Button'
@@ -12,6 +11,7 @@ import QuickActions, {
 	runQuick,
 	type QuickAction,
 } from '@/components/common/QuickActions'
+import SongRow from '@/components/common/SongRow'
 import { useModalStore } from '@/hooks/stores/useModalStore'
 import { syncFacade } from '@/lib/facades/syncBilibiliPlaylist'
 import { searchNames, type SearchSong } from '@/lib/services/musicSearch'
@@ -223,7 +223,7 @@ export function MusicResults({
 			}
 
 			if (!controller.signal.aborted)
-				toast.show(
+				toast.success(
 					'已加入 ' + added + ' 首，跳过 ' + (items.length - added) + ' 首',
 				)
 		} finally {
@@ -312,7 +312,6 @@ export function MusicResults({
 				refreshing={isFetching}
 				onRefresh={refresh}
 				contentContainerStyle={{
-					paddingHorizontal: 10,
 					paddingBottom: insets.bottom + 105,
 				}}
 				ListEmptyComponent={
@@ -326,80 +325,44 @@ export function MusicResults({
 						{empty}
 					</Text>
 				}
-				renderItem={({ item }) => (
-					<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-						<TouchableRipple
+				renderItem={({ item }) => {
+					const track = resolved(item)
+
+					return (
+						<SongRow
 							testID={'catalog-song-' + item.rank}
-							style={{ flex: 1 }}
+							index={item.rank - 1}
+							trackKey={track?.uniqueKey}
+							title={item.title}
+							cover={item.coverUrl}
+							duration={Math.round(item.duration / 1000)}
+							artist={
+								pending === item.rank
+									? '正在匹配 B 站…'
+									: [
+											item.artists.join(' / '),
+											item.source && searchNames[item.source],
+											item.album,
+										]
+											.filter(Boolean)
+											.join(' · ')
+							}
 							onPress={() => void match(item, 'play')}
 							onLongPress={() => void match(item, 'choose')}
-							accessibilityLabel={'匹配 B 站并播放 ' + item.title}
+							label={'匹配 B 站并播放 ' + item.title}
 						>
-							<View
-								style={{
-									minHeight: 64,
-									flexDirection: 'row',
-									alignItems: 'center',
-									gap: 7,
-									paddingVertical: 6,
-								}}
-							>
-								<Text
-									variant='labelMedium'
-									style={{
-										width: 24,
-										textAlign: 'center',
-										color:
-											item.rank <= 3 ? colors.primary : colors.onSurfaceVariant,
-									}}
-								>
-									{String(item.rank).padStart(2, '0')}
-								</Text>
-								<Image
-									source={item.coverUrl}
-									style={{
-										width: 44,
-										height: 44,
-										borderRadius: 6,
-										backgroundColor: colors.surfaceVariant,
-									}}
-								/>
-								<View style={{ flex: 1 }}>
-									<Text
-										variant='titleSmall'
-										numberOfLines={1}
-									>
-										{item.title}
-									</Text>
-									<Text
-										variant='bodySmall'
-										numberOfLines={1}
-										style={{ color: colors.onSurfaceVariant }}
-									>
-										{pending === item.rank
-											? '正在匹配 B 站…'
-											: [
-													item.source && searchNames[item.source],
-													item.artists.join(' / '),
-													item.album,
-												]
-													.filter(Boolean)
-													.join(' · ')}
-									</Text>
-								</View>
-							</View>
-						</TouchableRipple>
-						<QuickActions
-							track={resolved(item)}
-							resolve={(action) => void match(item, action)}
-						/>
-						<Appbar.Action
-							icon='playlist-plus'
-							accessibilityLabel='匹配并加入歌单'
-							onPress={() => void match(item, 'add')}
-						/>
-					</View>
-				)}
+							<QuickActions
+								track={track}
+								resolve={(action) => void match(item, action)}
+							/>
+							<Appbar.Action
+								icon='playlist-plus'
+								accessibilityLabel='匹配并加入歌单'
+								onPress={() => void match(item, 'add')}
+							/>
+						</SongRow>
+					)
+				}}
 			/>
 			<Modal
 				visible={!!picker}
@@ -432,19 +395,17 @@ export function MusicResults({
 						<FlatList
 							data={picker?.videos ?? []}
 							keyExtractor={(v) => v.bvid}
-							renderItem={({ item }) => (
-								<TouchableRipple
+							renderItem={({ item, index }) => (
+								<SongRow
+									index={index}
+									title={item.title}
+									artist={item.author}
+									duration={parseDurationString(item.duration)}
+									cover={item.pic}
 									onPress={() =>
 										picker && finish(picker.song, item, picker.action)
 									}
-								>
-									<View style={{ paddingVertical: 9 }}>
-										<Text numberOfLines={2}>{item.title}</Text>
-										<Text variant='bodySmall'>
-											{item.duration} · {item.author}
-										</Text>
-									</View>
-								</TouchableRipple>
+								/>
 							)}
 						/>
 						<Button onPress={() => setPicker(undefined)}>取消</Button>

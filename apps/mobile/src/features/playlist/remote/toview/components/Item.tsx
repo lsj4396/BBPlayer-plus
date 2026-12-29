@@ -1,25 +1,17 @@
 import { Icon as ExpoIcon } from '@expo/ui'
 import { memo } from 'react'
 import { Pressable } from 'react-native'
-import { StyleSheet, useColorScheme, View } from 'react-native'
-import { Icon, Surface, useTheme } from 'react-native-paper'
+import { StyleSheet } from 'react-native'
+import { Icon, useTheme } from 'react-native-paper'
 
-import CoverWithPlaceHolder from '@/components/common/CoverWithPlaceHolder'
 import { MenuView } from '@/components/common/FunctionalMenu'
 import QuickActions from '@/components/common/QuickActions'
-import UniversalCheckbox from '@/components/common/UniversalCheckbox'
-import { VariantPlainText } from '@/components/common/VariantPlainText'
+import SongRow from '@/components/common/SongRow'
 import type { ExtraData } from '@/features/playlist/remote/components/RemoteTrackList'
-import useIsCurrentTrack from '@/hooks/player/useIsCurrentTrack'
 import { useMenuActions } from '@/hooks/ui/useMenuActions'
-import {
-	LIST_ITEM_BORDER_RADIUS,
-	LIST_ITEM_COVER_SIZE,
-} from '@/theme/dimensions'
 import type { BilibiliTrack } from '@/types/core/media'
 import type { ListRenderItemInfoWithExtraData } from '@/types/legendlist'
 import * as Haptics from '@/utils/haptics'
-import { formatDurationToHHMMSS } from '@/utils/time'
 
 import ProgressRing from './ProgressRing'
 
@@ -76,8 +68,6 @@ export const ToViewTrackListItem = memo(function ToViewTrackListItem({
 	enterSelectMode,
 }: TrackListItemProps) {
 	const { colors } = useTheme()
-	const dark = useColorScheme() === 'dark'
-	const isCurrentTrack = useIsCurrentTrack(data.uniqueKey)
 
 	const menuActions = useMenuActions(
 		menuItems.map(({ leadingIcon, ...menuItem }) => ({
@@ -86,23 +76,18 @@ export const ToViewTrackListItem = memo(function ToViewTrackListItem({
 		})),
 	)
 
-	const highlighted = (isCurrentTrack && !selectMode) || isSelected
-
 	return (
-		<Pressable
+		<SongRow
+			index={index}
+			trackKey={data.uniqueKey}
+			title={data.title}
+			showCover={showCoverImage}
+			selectMode={selectMode}
+			selected={isSelected}
+			duration={data.duration}
+			artist={data.artistName}
+			cover={data.cover}
 			testID='toview-item'
-			android_ripple={{}}
-			style={[
-				styles.rectButton,
-				{
-					backgroundColor: highlighted
-						? dark
-							? 'rgba(255, 255, 255, 0.12)'
-							: 'rgba(0, 0, 0, 0.12)'
-						: 'transparent',
-				},
-			]}
-			delayLongPress={500}
 			disabled={disabled}
 			onPress={() => {
 				if (selectMode) {
@@ -118,138 +103,33 @@ export const ToViewTrackListItem = memo(function ToViewTrackListItem({
 				enterSelectMode(data.id)
 			}}
 		>
-			<Surface
-				style={styles.surface}
-				elevation={0}
-			>
-				<View style={styles.itemContainer}>
-					{/* Index Number & Checkbox Container */}
-					<View style={styles.indexContainer}>
-						{selectMode && (
-							<View style={styles.checkboxContainer}>
-								<UniversalCheckbox
-									status={isSelected ? 'checked' : 'unchecked'}
-								/>
-							</View>
-						)}
+			<ProgressRing
+				progressInSeconds={data.progress}
+				durationInSeconds={data.duration}
+			/>
 
-						{/* 序号也是 */}
-						<View style={{ opacity: selectMode ? 0 : 1 }}>
-							<VariantPlainText
-								variant='bodyMedium'
-								style={{ color: colors.onSurfaceVariant }}
-							>
-								{String(index + 1)}
-							</VariantPlainText>
-						</View>
-					</View>
-
-					{/* Cover Image */}
-					{showCoverImage ? (
-						<CoverWithPlaceHolder
-							id={data.id}
-							cover={data.cover}
-							title={data.title}
-							size={LIST_ITEM_COVER_SIZE}
+			{!disabled && !selectMode && actionTrack && (
+				<QuickActions track={actionTrack} />
+			)}
+			{!disabled && !selectMode && (
+				<MenuView {...menuActions}>
+					<Pressable
+						android_ripple={{}}
+						style={styles.menuButton}
+					>
+						<Icon
+							source='dots-vertical'
+							size={20}
+							color={colors.primary}
 						/>
-					) : null}
-
-					{/* Title and Details */}
-					<View style={styles.titleContainer}>
-						<VariantPlainText variant='bodySmall'>
-							{data.title}
-						</VariantPlainText>
-						<View style={styles.detailsContainer}>
-							{/* Display Artist if available */}
-							{data.artistName && (
-								<>
-									<VariantPlainText
-										variant='bodySmall'
-										numberOfLines={1}
-									>
-										{data.artistName ?? '未知'}
-									</VariantPlainText>
-									<VariantPlainText
-										style={styles.dotSeparator}
-										variant='bodySmall'
-									>
-										•
-									</VariantPlainText>
-								</>
-							)}
-							{/* Display Duration */}
-							<VariantPlainText variant='bodySmall'>
-								{data.duration ? formatDurationToHHMMSS(data.duration) : ''}
-							</VariantPlainText>
-						</View>
-					</View>
-
-					<ProgressRing
-						progressInSeconds={data.progress}
-						durationInSeconds={data.duration}
-					/>
-
-					{!disabled && !selectMode && actionTrack && (
-						<QuickActions track={actionTrack} />
-					)}
-					{!disabled && !selectMode && (
-						<MenuView {...menuActions}>
-							<Pressable
-								android_ripple={{}}
-								style={styles.menuButton}
-							>
-								<Icon
-									source='dots-vertical'
-									size={20}
-									color={colors.primary}
-								/>
-							</Pressable>
-						</MenuView>
-					)}
-				</View>
-			</Surface>
-		</Pressable>
+					</Pressable>
+				</MenuView>
+			)}
+		</SongRow>
 	)
 })
 
 const styles = StyleSheet.create({
-	rectButton: {
-		paddingVertical: 4,
-	},
-	surface: {
-		overflow: 'hidden',
-		borderRadius: LIST_ITEM_BORDER_RADIUS,
-		backgroundColor: 'transparent',
-	},
-	itemContainer: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		paddingHorizontal: 8,
-		paddingVertical: 6,
-	},
-	indexContainer: {
-		width: 35,
-		marginRight: 8,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	checkboxContainer: {
-		position: 'absolute',
-	},
-	titleContainer: {
-		marginLeft: 12,
-		flex: 1,
-		marginRight: 4,
-	},
-	detailsContainer: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		marginTop: 2,
-		flexWrap: 'wrap',
-	},
-	dotSeparator: {
-		marginHorizontal: 4,
-	},
 	menuButton: {
 		borderRadius: 99999,
 		padding: 10,
