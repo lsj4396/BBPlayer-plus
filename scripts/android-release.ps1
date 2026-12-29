@@ -30,6 +30,8 @@ try {
         pnpm --filter @bbplayer/mobile exec expo prebuild --platform android --no-install
         if ($LASTEXITCODE) { throw 'Prebuild failed' }
     }
+    node scripts/android-icons.mjs
+    if ($LASTEXITCODE) { throw "Icon generation failed" }
     # 复用旧的 Expo 工程时不会重新生成 app_name，仅更新旧品牌的显示名称。
     $strings = (Resolve-Path -LiteralPath 'apps/mobile/android/app/src/main/res/values/strings.xml').Path
     $old = [IO.File]::ReadAllText($strings)

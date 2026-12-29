@@ -16,6 +16,7 @@ if (!$Archive) {
 if ((Get-FileHash -LiteralPath $Archive).Hash -ne '995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3') { throw 'Invalid Electron archive' }
 Expand-Archive -LiteralPath $Archive -DestinationPath $target -Force
 Move-Item -LiteralPath "$target\electron.exe" -Destination "$target\BBPlayer-plus.exe" -Force
+& "$PSScriptRoot/set-icon.ps1" -Executable "$target\BBPlayer-plus.exe" -Icon "$PSScriptRoot/icon.ico"
 New-Item -ItemType Directory -Path "$target\resources\app" -Force | Out-Null
 Copy-Item -Path ".\dist\*" -Destination "$target\resources\app" -Recurse -Force
 Write-Output "$target\BBPlayer-plus.exe"

@@ -58,6 +58,9 @@ importers:
       oxlint:
         specifier: ^1.95.0
         version: 1.95.0
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@25.9.9)
       syncpack:
         specifier: ^15.3.3
         version: 15.3.3
