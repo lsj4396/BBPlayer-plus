@@ -6,26 +6,31 @@ const AUTO_HIDE_DELAY = 5000
 const FADE_DURATION = 300
 
 /**
- * 一段时间没有触摸后隐藏控件。`wake` 在每次触摸时调用：立即显示控件并重新计时。
+ * 一段时间没有触摸后隐藏控件。`wake` 在触摸结束时调用：立即显示控件并重新计时。
+ * `hold` 在按住时显示控件并暂停计时。
  * `enabled` 为 false 时控件始终显示。
  */
-export function useAutoHideControls(enabled: boolean) {
+export function useAutoHideControls(enabled: boolean, delay = AUTO_HIDE_DELAY) {
 	const [hidden, setHidden] = useState(false)
 	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
 	// 计时器放在 ref 里，已显示时的触摸不会触发重渲染
-	const wake = useCallback(() => {
+	const hold = useCallback(() => {
 		if (timerRef.current !== null) clearTimeout(timerRef.current)
 		timerRef.current = null
 		setHidden(false)
+	}, [])
+
+	const wake = useCallback(() => {
+		hold()
 
 		if (!enabled) return
 
 		timerRef.current = setTimeout(() => {
 			timerRef.current = null
 			setHidden(true)
-		}, AUTO_HIDE_DELAY)
-	}, [enabled])
+		}, delay)
+	}, [delay, enabled, hold])
 
 	useEffect(() => {
 		wake()
@@ -43,5 +48,5 @@ export function useAutoHideControls(enabled: boolean) {
 		visibility.set(withTiming(hidden ? 0 : 1, { duration: FADE_DURATION }))
 	}, [hidden, visibility])
 
-	return { hidden, wake, visibility }
+	return { hidden, wake, hold, visibility }
 }

@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
+import { useAutoHideControls } from '@/features/player/hooks/useAutoHideControls'
 import useLyricSync from '@/features/player/hooks/useLyricSync'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import useSmoothProgress from '@/hooks/player/useSmoothProgress'
@@ -206,6 +207,23 @@ const Lyrics = memo(function Lyrics({
 		isError,
 		error,
 	} = useSmartFetchLyrics(currentIndex === 1, track ?? undefined)
+
+	// 顶部校正栏单独计时，按住或拖动歌词时暂停倒计时。
+	const showQuickAdjust = !!lyrics?.lrc && !lyrics.errorMessage
+
+	const {
+		hidden: adjustHidden,
+		hold: holdAdjust,
+		wake: wakeAdjust,
+		visibility: adjustVisibility,
+	} = useAutoHideControls(
+		!embedded && currentIndex === 1 && showQuickAdjust && !offsetMenuVisible,
+		2000,
+	)
+
+	const adjustStyle = useAnimatedStyle(() => ({
+		opacity: adjustVisibility.value,
+	}))
 
 	const [preferredLyricType, setPreferredLyricType] = useState<
 		'translation' | 'romaji'
@@ -509,6 +527,9 @@ const Lyrics = memo(function Lyrics({
 		<View
 			style={styles.lyricsContainer}
 			testID='player-lyrics-view'
+			onTouchStart={holdAdjust}
+			onTouchEnd={wakeAdjust}
+			onTouchCancel={wakeAdjust}
 			onLayout={({ nativeEvent }) => setPageHeight(nativeEvent.layout.height)}
 		>
 			{lyrics.subtitleLabel && (
@@ -516,13 +537,14 @@ const Lyrics = memo(function Lyrics({
 					B 站字幕 · {lyrics.subtitleLabel}
 				</Text>
 			)}
-			{!!lyrics.lrc && !lyrics.errorMessage && (
-				<View
-					style={{
-						flexDirection: 'row',
-						alignItems: 'center',
-						justifyContent: 'center',
-					}}
+			{showQuickAdjust && (
+				<Animated.View
+					style={[styles.quickAdjust, adjustStyle]}
+					pointerEvents={adjustHidden ? 'none' : 'auto'}
+					accessibilityElementsHidden={adjustHidden}
+					importantForAccessibility={
+						adjustHidden ? 'no-hide-descendants' : 'auto'
+					}
 				>
 					<Pressable
 						accessibilityRole='button'
@@ -548,7 +570,7 @@ const Lyrics = memo(function Lyrics({
 					>
 						<Text style={{ padding: 12, color: colors.primary }}>+0.5 秒</Text>
 					</Pressable>
-				</View>
+				</Animated.View>
 			)}
 			<View style={styles.lyricsContent}>
 				{showNativeLyrics ? (
@@ -667,6 +689,11 @@ const styles = StyleSheet.create({
 	},
 	rawLyricsText: {
 		textAlign: 'center',
+	},
+	quickAdjust: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'center',
 	},
 	lyricsContainer: {
 		flex: 1,
