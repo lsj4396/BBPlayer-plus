@@ -72,7 +72,7 @@ export function useLocalPlaylistPlayer(
 				tracks = tracks.filter((t) => keys.has(t.uniqueKey))
 
 				if (tracks.length === 0) {
-					toast.show('当前离线，没有可播放的已缓存歌曲')
+					toast.error('当前离线，没有可播放的已缓存歌曲')
 
 					return
 				}
@@ -109,7 +109,7 @@ export function useLocalPlaylistPlayer(
 				playableOfflineKeys &&
 				!playableOfflineKeys.has(track.uniqueKey)
 			) {
-				toast.show('当前无网络，无法播放，请检查网络设置')
+				toast.error('当前无网络，无法播放，请检查网络设置')
 
 				return
 			}

@@ -54,7 +54,7 @@ export default function UpdateAppModal({
 
 			if (!canInstall) {
 				await openPackageInstallerSettingsAsync()
-				toast.info('请允许 BBPlayer 安装未知来源应用后再次更新')
+				toast.error('请允许 BBPlayer 安装未知来源应用后再次更新')
 
 				return
 			}

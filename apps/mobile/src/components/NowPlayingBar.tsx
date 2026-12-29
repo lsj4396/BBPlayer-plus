@@ -32,6 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 
 import { useGlass } from '@/components/common/Glass'
+import { runQuick, useLiked } from '@/components/common/QuickActions'
 import useCurrentTrack from '@/hooks/player/useCurrentTrack'
 import useSmoothProgress from '@/hooks/player/useSmoothProgress'
 import useStablePlaybackIndicator from '@/hooks/player/useStablePlaybackIndicator'
@@ -141,6 +142,7 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 	const { colors } = useTheme()
 	const { isPlaying, isBuffering } = useStablePlaybackIndicator()
 	const currentTrack = useCurrentTrack()
+	const liked = useLiked(currentTrack?.uniqueKey)
 	const router = useRouter()
 	const insets = useSafeAreaInsets()
 	const { width: windowWidth } = useWindowDimensions()
@@ -453,6 +455,22 @@ const NowPlayingBarContent = memo(function NowPlayingBarContent() {
 							</Pressable>
 
 							<View style={styles.nowPlayingBarControls}>
+								<Touchable
+									testID='now-playing-heart'
+									accessibilityRole='button'
+									accessibilityLabel={liked ? '取消收藏' : '添加到我喜欢'}
+									accessibilityState={{ selected: liked }}
+									style={styles.nowPlayingBarControlButton}
+									onPress={() =>
+										void runQuick(currentTrack, 'heart').catch(() => {})
+									}
+								>
+									<Icon
+										source={liked ? 'heart' : 'heart-outline'}
+										size={21}
+										color={liked ? colors.error : colors.onSurface}
+									/>
+								</Touchable>
 								<Touchable
 									testID='now-playing-play-pause'
 									style={styles.nowPlayingBarControlButton}

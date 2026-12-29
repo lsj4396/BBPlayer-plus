@@ -138,6 +138,16 @@ export default defineConfig({
 	],
 	overrides: [
 		{
+			files: ['**/*.test.mjs'],
+			rules: {
+				// node:test 会等待顶层 test() 注册的用例，并收集失败结果。
+				'typescript/no-floating-promises': [
+					'error',
+					{ allowForKnownSafeCalls: ['test'] },
+				],
+			},
+		},
+		{
 			files: ['apps/mobile/src/**/*.{ts,tsx,mts,cts}'],
 			rules: {
 				'bbplayer/structured-log-event': 'error',

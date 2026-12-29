@@ -330,13 +330,12 @@ export const useBatchDeleteTracksFromLocalPlaylist = () => {
 				}),
 			]
 
-			for (const id of data.removedTrackIds) {
-				promises.push(
-					queryClient.invalidateQueries({
-						queryKey: playlistKeys.playlistsContainingTrack(id),
-					}),
-				)
-			}
+			// 收藏查询以 uniqueKey 为键，批量写入返回的是数据库数字 ID。
+			promises.push(
+				queryClient.invalidateQueries({
+					queryKey: [...playlistKeys.all, 'playlistsContainingTrack'],
+				}),
+			)
 
 			await Promise.all(promises)
 		},
@@ -491,7 +490,7 @@ export const useBatchAddTracksToLocalPlaylist = () => {
 
 			return result.value
 		},
-		onSuccess: async (trackIds, { playlistId }) => {
+		onSuccess: async (_, { playlistId }) => {
 			toast.success('添加成功')
 
 			const promises = [
@@ -506,13 +505,12 @@ export const useBatchAddTracksToLocalPlaylist = () => {
 				}),
 			]
 
-			for (const id of trackIds) {
-				promises.push(
-					queryClient.invalidateQueries({
-						queryKey: playlistKeys.playlistsContainingTrack(id),
-					}),
-				)
-			}
+			// 收藏查询以 uniqueKey 为键，批量写入返回的是数据库数字 ID。
+			promises.push(
+				queryClient.invalidateQueries({
+					queryKey: [...playlistKeys.all, 'playlistsContainingTrack'],
+				}),
+			)
 
 			await Promise.all(promises)
 		},

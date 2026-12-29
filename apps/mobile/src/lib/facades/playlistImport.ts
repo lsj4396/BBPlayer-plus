@@ -56,7 +56,7 @@ export async function copyPlaylistTracks(
 	const count = await db.transaction(async (tx) => {
 		const lists = playlistService.withDB(tx)
 		const playlist = await resolveImportTarget(lists, target, name)
-		const ordered = trackIds.toReversed()
+		const ordered = [...new Set(trackIds)].toReversed()
 		let added = 0
 
 		for (let offset = 0; offset < ordered.length; offset += 100) {

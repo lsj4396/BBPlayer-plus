@@ -12,37 +12,24 @@ interface Options {
 	}
 }
 
-const show = (message: string, options?: Options) => {
-	return sonner(message, {
-		description: options?.description,
-		duration: options?.duration,
-		id: options?.id,
-		action: options?.action,
-	})
-}
+// 常规操作不弹框。保留调用方用于关联异步错误、撤销和关闭的 ID。
+let nextSilentId = 0
+
+const silent = (_message: string, options?: Options) =>
+	options?.id ?? 'silent-' + ++nextSilentId
 
 const success = (message: string, options?: Options) => {
 	void Haptics.performHaptics(Haptics.AndroidHaptics.Confirm)
 
-	// 静默完成操作，同时收起同 ID 的进度提示。保留带撤销等操作的通知。
-	if (options?.action) return show(message, options)
-
 	if (options?.id != null) sonner.dismiss(options.id)
+
+	return silent(message, options)
 }
 
 const error = (message: string, options?: Options) => {
 	void Haptics.performHaptics(Haptics.AndroidHaptics.Reject)
 
 	return sonner.error(message, {
-		description: options?.description,
-		duration: options?.duration,
-		id: options?.id,
-		action: options?.action,
-	})
-}
-
-const info = (message: string, options?: Options) => {
-	return sonner.info(message, {
 		description: options?.description,
 		duration: options?.duration,
 		id: options?.id,
@@ -58,21 +45,12 @@ const dismiss = (id?: string | number) => {
 	}
 }
 
-const loading = (message: string, options?: Options) => {
-	return sonner.loading(message, {
-		description: options?.description,
-		duration: options?.duration,
-		id: options?.id,
-		action: options?.action,
-	})
-}
-
 const toast = {
-	show,
+	show: silent,
 	success,
 	error,
-	info,
-	loading,
+	info: silent,
+	loading: silent,
 	dismiss,
 }
 

@@ -22,7 +22,6 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.graphics.toColorInt
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import expo.modules.orpheus.R
 import expo.modules.orpheus.model.LyricsLine
 import expo.modules.orpheus.telemetry.LogTags
@@ -30,7 +29,7 @@ import expo.modules.orpheus.util.GeneralStorage
 import expo.modules.orpheus.view.LyricView
 import kotlin.math.abs
 
-class FloatingLyricsManager(private val context: Context, private val player: ExoPlayer?) {
+class FloatingLyricsManager(private val context: Context, private val player: Player?) {
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var floatingView: FrameLayout? = null

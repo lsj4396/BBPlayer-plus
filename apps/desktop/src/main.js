@@ -8,7 +8,7 @@ import {
 	writeFileSync,
 	rmSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 
 import {
@@ -27,6 +27,7 @@ import {
 
 import { site, biliSession, fetch, BILIBILI_WEB_USER_AGENT } from './bridge'
 import { catalog, stream } from './catalog'
+import { migrateData, readDataLocation } from './dataLocation.mjs'
 import { serveMedia } from './media.mjs'
 import { shared } from './shared'
 import { skinStore } from './skins.mjs'
@@ -52,9 +53,12 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 	app.setPath('userData', legacy)
 	app.setPath('sessionData', legacy)
 }
-const root = app.getPath('userData'),
-	cache = join(root, 'audio'),
-	library = libraryStore(join(root, 'library.json'))
+const defaultDir = app.getPath('userData')
+let root, cache, library
+let migrating = false,
+	activeWrites = 0,
+	quitAfterMigration = false
+const diskChanges = new Set(['download', 'remove', 'installSkin', 'removeSkin'])
 const resources = new Map(),
 	headers = { Referer: site, 'User-Agent': BILIBILI_WEB_USER_AGENT }
 let main,
@@ -149,12 +153,70 @@ const titleOverlay = (dark) => ({
 	symbolColor: dark ? '#f2f7fb' : '#192f38',
 	height: 30,
 })
+function useDataDirectory(
+	dir,
+	store = libraryStore(join(dir, 'library.json')),
+) {
+	root = dir
+	cache = join(dir, 'audio')
+	library = store
+	Object.assign(actions, skinStore(join(dir, 'skins'), fetch, nativeImage))
+	for (const item of resources.values()) {
+		if (item.file) item.file = join(cache, basename(item.file))
+	}
+}
+function dataLocation() {
+	return { root, defaultDir, migrating }
+}
+async function changeDataLocation(reset) {
+	if (migrating) throw Error('正在迁移数据')
+	const target = reset
+		? defaultDir
+		: (
+				await dialog.showOpenDialog(main, {
+					title: '选择新的数据保存位置',
+					properties: ['openDirectory', 'createDirectory'],
+				})
+			).filePaths[0]
+	if (!target || target === root) return dataLocation()
+
+	const choice = await dialog.showMessageBox(main, {
+		type: 'question',
+		title: '切换数据保存位置',
+		message: '迁移本机数据到以下目录？',
+		detail:
+			target +
+			'\n\n校验通过后将移走原目录中的音乐库、音频、歌词、主题和备份。登录信息留在默认位置。迁移时请勿断开磁盘。',
+		buttons: ['取消', '确认迁移'],
+		defaultId: 0,
+		cancelId: 0,
+	})
+	if (choice.response !== 1) return dataLocation()
+	if (activeWrites || migrating)
+		throw Error('正在下载或修改本地文件，请完成后重试')
+
+	migrating = true
+	emit('location', dataLocation())
+	try {
+		const result = await migrateData(defaultDir, root, target)
+		if (!result) return dataLocation()
+		useDataDirectory(result.root, result.library)
+		if (result.retained.length)
+			emit('warning', '切换成功，部分被占用的原文件仍留在旧目录')
+	} finally {
+		migrating = false
+		emit('location', dataLocation())
+		if (quitAfterMigration) app.quit()
+	}
+	return dataLocation()
+}
 const actions = {
+	dataLocation,
+	changeDataLocation,
 	titleContrast(dark) {
 		if (process.platform === 'win32')
 			main.setTitleBarOverlay(titleOverlay(dark))
 	},
-	...skinStore(join(root, 'skins'), fetch, nativeImage),
 	shared,
 	...catalog,
 	login: signIn,
@@ -163,7 +225,7 @@ const actions = {
 		emit('account')
 	},
 	load: () => library.load((message) => emit('warning', message)),
-	save: library.save,
+	save: (...args) => library.save(...args),
 	async open(t, quality) {
 		const file = cachePath(t)
 		const local = cached(file)
@@ -212,6 +274,45 @@ const actions = {
 	},
 	offline: (items) => items.filter((t) => cached(cachePath(t))),
 	remove: (t) => rmSync(cachePath(t), { force: true }),
+	async saveCover(t) {
+		const src = new URL(t.cover, 'https://www.bilibili.com/')
+		if (
+			src.protocol !== 'https:' ||
+			![
+				'hdslb.com',
+				'music.126.net',
+				'gtimg.com',
+				'gtimg.cn',
+				'qq.com',
+				'qpic.cn',
+				'kugou.com',
+				'kgimg.com',
+			].some((domain) => src.hostname.endsWith('.' + domain)) ||
+			src.port ||
+			src.username ||
+			src.password
+		)
+			throw Error('不支持的封面地址')
+		const res = await fetch(src.href, {
+			redirect: 'error',
+			headers: { Referer: site },
+		})
+		if (!res.ok) throw Error('封面下载失败')
+		const chunks = []
+		let size = 0
+		for await (const part of res.body) {
+			size += part.length
+			if (size > 16 * 1024 * 1024) throw Error('封面超过 16 MB')
+			chunks.push(part)
+		}
+		const image = nativeImage.createFromBuffer(Buffer.concat(chunks))
+		if (image.isEmpty()) throw Error('无法读取封面图片')
+		const { filePath } = await dialog.showSaveDialog(main, {
+			defaultPath: clean(t.title) + '.png',
+			filters: [{ name: 'PNG 图片', extensions: ['png'] }],
+		})
+		if (filePath) writeFileSync(filePath, image.toPNG())
+	},
 	async export(t, lyrics) {
 		const { filePath } = await dialog.showSaveDialog(main, {
 			defaultPath: clean(t.title) + '.m4a',
@@ -303,14 +404,44 @@ else {
 		main?.show()
 		main?.focus()
 	})
-	app.on('before-quit', () => {
+	app.on('before-quit', (event) => {
+		if (migrating) {
+			event.preventDefault()
+			quitAfterMigration = true
+			return
+		}
 		quitting = true
 	})
 	app.whenReady().then(() => {
-		mkdirSync(cache, { recursive: true })
+		for (;;) {
+			try {
+				useDataDirectory(readDataLocation(defaultDir))
+				mkdirSync(cache, { recursive: true })
+				break
+			} catch (error) {
+				const choice = dialog.showMessageBoxSync({
+					type: 'error',
+					title: '无法打开 BBPlayer 数据目录',
+					message: '请重新连接数据磁盘或检查目录权限，再重试。',
+					detail: error.message,
+					buttons: ['重试', '退出'],
+					cancelId: 1,
+				})
+				if (choice !== 0) return app.quit()
+			}
+		}
 		protocol.handle('bbmedia', media)
 		for (const s of [session.defaultSession, biliSession()])
-			s.setPermissionRequestHandler((_w, _p, callback) => callback(false))
+			s.setPermissionRequestHandler((contents, permission, callback) => {
+				// 只允许 Windows 本地播放页进入全屏，登录窗口及其他权限维持原限制。
+				callback(
+					process.platform === 'win32' &&
+						permission === 'fullscreen' &&
+						!!main &&
+						!main.isDestroyed() &&
+						contents === main.webContents,
+				)
+			})
 		// 退出时等待最后一次写盘，避免渲染进程销毁后丢失防抖窗口内的修改。
 		ipcMain.on('flush-library', (e, data) => {
 			try {
@@ -322,7 +453,7 @@ else {
 				if (fromMain(e)) dialog.showErrorBox('音乐库未能保存', error.message)
 			}
 		})
-		ipcMain.handle('player', (e, key, ...args) => {
+		ipcMain.handle('player', async (e, key, ...args) => {
 			if (
 				overlay &&
 				e.sender === overlay.webContents &&
@@ -335,7 +466,14 @@ else {
 				return
 			}
 			if (!fromMain(e) || !Object.hasOwn(actions, key)) throw Error('未知操作')
-			return actions[key](...args)
+			if (!diskChanges.has(key)) return actions[key](...args)
+			if (migrating) throw Error('正在迁移数据，请稍后重试')
+			activeWrites++
+			try {
+				return await actions[key](...args)
+			} finally {
+				activeWrites--
+			}
 		})
 		const icon = join(__dirname, 'icon.png')
 		main = localWindow(

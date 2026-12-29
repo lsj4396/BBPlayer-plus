@@ -737,7 +737,23 @@ footer {
 	padding: 0 22px;
 	justify-content: space-between;
 }
-#mini,
+.footer-track {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.footer-track #mini {
+	min-width: 0;
+	flex: 1;
+}
+.footer-track .quick[hidden] {
+	display: none;
+}
+#barHeart svg {
+	width: 20px;
+	height: 20px;
+}
+.footer-track,
 footer > .controls {
 	width: 24%;
 	min-width: 0;
@@ -1202,7 +1218,7 @@ body:not(.playing) .pause-icon {
 	border-radius: 22px;
 }
 #upNext {
-	width: min(420px, 45vw);
+	width: min(510px, 54vw);
 	margin: auto 20px 112px auto;
 	padding: 18px;
 }
@@ -1210,7 +1226,26 @@ body:not(.playing) .pause-icon {
 	margin-top: 12px;
 	max-height: 55vh;
 }
-#queueList button {
+#queueList .queue-entry {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+#queueList .queue-entry.drop-target {
+	box-shadow: inset 0 -2px var(--green);
+}
+#queueList .queue-entry > button:not(.queue-song) {
+	width: 30px;
+	padding: 6px;
+	font-size: 18px;
+}
+#queueList .queue-remove:hover {
+	color: #f05770;
+}
+#queueList .queue-song {
+	min-width: 0;
+	flex: 1;
+	cursor: grab;
 	display: flex;
 	align-items: center;
 	gap: 14px;
@@ -2371,4 +2406,60 @@ body.themed.dark {
 			cursor: default;
 		}
 	}
+}
+
+/* Windows 全屏屏保沿用原歌词节点，保留校时、翻译与逐字进度。 */
+body.immersive #panel {
+	inset: 0;
+	padding: 0;
+	width: 100vw;
+	height: 100vh;
+	grid-template-columns: 1fr 1fr;
+	grid-template-rows: minmax(0, 1fr);
+	gap: 0;
+	border-radius: 0;
+	cursor: none;
+}
+.immersive #panel * {
+	pointer-events: none;
+}
+.immersive :is(footer, #window-title, .stage-title, .tabs, #toast),
+.immersive #now > :not(#sleeve),
+.immersive #pane > :not(.scroll),
+.immersive #pane button:not(.line),
+.immersive #sleeve::before {
+	display: none;
+}
+body.immersive #now {
+	grid-row: 1;
+	padding: 0;
+}
+body.immersive #sleeve {
+	width: min(37vw, 72vh);
+	margin: 0;
+	transform: none;
+}
+body.immersive #pane {
+	grid-column: 2;
+	grid-row: 1;
+	margin: 0;
+	padding: 0 4vw 0 0;
+	min-height: 0;
+	background: none;
+	box-shadow: none;
+	backdrop-filter: none;
+	border-radius: 0;
+}
+.immersive #pane .scroll {
+	padding: 0;
+}
+.immersive #pane .line {
+	font-size: clamp(20px, 2.1vw, 58px);
+	padding-block: 1.6vh;
+}
+
+#dataPath {
+	overflow-wrap: anywhere;
+	user-select: text;
+	font-variant-numeric: tabular-nums;
 }

@@ -78,6 +78,7 @@ async function start(t, data = {}, handlers = {}) {
 	audio.play = async () => {
 		paused = false
 		audio.onplay()
+		audio.onplaying?.()
 	}
 
 	audio.load = () => {}
@@ -129,6 +130,7 @@ async function start(t, data = {}, handlers = {}) {
 	}
 
 	w.player = {
+		windows: true,
 		onEvent: () => {},
 		flush: (db) => calls.push(['flush', structuredClone(db)]),
 		call: async (name, ...args) => {
@@ -171,19 +173,14 @@ test('按最近一次播放排序，排行次数不改变收藏的歌手名', as
 
 for (const playing of [true, false])
 	test('队列移除当前及最后一首，保留播放状态 ' + playing, async (t) => {
-		const { click, submit, one, audio } = await start(t, {
+		const { click, one, audio } = await start(t, {
 			queue: rows(3),
 			index: 1,
 		})
 
 		if (playing) await click('#play')
 		await click('#queue')
-		await click('#manageQueue')
-
-		const remove = async () => {
-			await click('.row > button:last-child')
-			await submit({ action: 'remove' })
-		}
+		const remove = () => click('.queue-remove')
 
 		await remove()
 		assert.equal(one('#mini b').textContent, '曲目2')
@@ -372,15 +369,13 @@ test('从队列中切换曲目不应把新队列覆盖成未匹配的空结果',
 test('队列中未匹配的歌曲可直接移除，不发起网络匹配', async (t) => {
 	const item = { song: outside(1), title: '未匹配' }
 
-	const { click, submit, all, calls } = await start(t, {
+	const { click, all, calls } = await start(t, {
 		queue: [song(1), item],
 	})
 
 	await click('#queue')
-	await click('#manageQueue')
-	await click(all('.row > button:last-child')[1])
-	await submit({ action: 'remove' })
-	assert.equal(all('.row').length, 1)
+	await click(all('.queue-remove')[1])
+	assert.equal(all('.queue-song').length, 1)
 	assert.ok(!calls.some((c) => c[0] === 'chartMatches'))
 })
 
@@ -879,13 +874,13 @@ test('非播放页的队列弹窗保留原页面、滚动位置和搜索词，�
 	const before = calls.length
 	await click('#queue')
 	assert.ok(one('#upNext').open)
-	assert.equal(all('#queueList button').length, 3)
+	assert.equal(all('#queueList .queue-song').length, 3)
 	assert.equal(one('#queueList .active b').textContent, '曲目2')
 	await click('#closeQueue')
 	assert.equal(one('#upNext').open, false)
 	assert.equal(calls.length, before)
 	await click('#queue')
-	await click('#queueList button:last-child')
+	await click('#queueList .queue-entry:last-child .queue-song')
 	assert.equal(one('#mini b').textContent, '曲目3')
 	assert.equal(one('#view').firstChild, body)
 	assert.equal(one('#view').scrollTop, 80)
@@ -894,7 +889,7 @@ test('非播放页的队列弹窗保留原页面、滚动位置和搜索词，�
 	await click('#mini')
 	await click('#queue')
 	assert.ok(one('#upNext').open)
-	assert.ok(one('#manageQueue').hidden)
+	assert.equal(one('#manageQueue'), null)
 })
 
 test('空队列有空态；空字符串和纯空白搜索均不触发校验或请求', async (t) => {
@@ -952,7 +947,7 @@ test('热门歌单一键跨页导入我喜欢，跳过不确定版本、重复 B
 	await submit({ index: '0' })
 	assert.deepEqual(
 		lists[0].items.map((track) => track.title),
-		['曲目1', '曲目2', '曲目6'],
+		['曲目2', '曲目6', '曲目1'],
 	)
 	assert.equal(one('#likedCount').textContent, '3')
 	assert.match(one('#toast').textContent, /已导入 2 首.*跳过 4 首/)
@@ -1600,7 +1595,7 @@ test('外链选曲可直接收藏，重复导入不新建歌单、不提前请�
 	assert.equal(lists.length, 1)
 	assert.deepEqual(
 		lists[0].items.map((track) => track.title),
-		['曲目9', '外部1'],
+		['外部1', '曲目9'],
 	)
 	assert.ok(!calls.some(([name]) => ['open', 'chartMatches'].includes(name)))
 })
@@ -1626,10 +1621,13 @@ test('自建歌单批量收藏、入队、清空与退出，我喜欢可复制�
 	await press('全选')
 	await press('收藏')
 	await press('收藏')
-	assert.equal(lists[0].items.length, 3)
+	assert.deepEqual(
+		lists[0].items.map((track) => track.title),
+		['曲目1', '曲目2', '曲目3'],
+	)
 	await press('加入播放队列')
 	await click('#queue')
-	assert.equal(all('#queueList button').length, 2)
+	assert.equal(all('#queueList .queue-song').length, 2)
 	await click('#closeQueue')
 	await press('清空选择')
 	assert.equal(one('.song-selection strong').textContent, '已选 0 首')
@@ -1637,7 +1635,7 @@ test('自建歌单批量收藏、入队、清空与退出，我喜欢可复制�
 	assert.ok(one('.song-selection').hidden)
 	await nav('liked')
 	await press('批量选择')
-	await click('.row button.grow')
+	await click(all('.row button.grow')[2])
 	await press('加入歌单')
 	await submit({ index: '1' })
 	assert.deepEqual(
@@ -1683,4 +1681,213 @@ test('底栏切换在线音质保留进度和暂停状态，离线曲目只修�
 	await submit({ quality: 'flac' })
 	assert.equal(calls.filter(([name]) => name === 'open').length, before)
 	assert.match(one('#quality').title, /Hi-Res.*离线/)
+})
+
+test('外链播放后底栏、播放页和我喜欢共用原曲标识，取消再收藏头插且不重复', async (t) => {
+	const imported = {
+		title: '外部1',
+		song: { ...outside(1), key: 'external::1' },
+	}
+
+	const lists = [{ name: '我喜欢', items: [song(2), imported, song(3)] }]
+
+	const { click, nav, one, all } = await start(
+		t,
+		{ lists },
+		{ chartMatches: () => [{ score: 99, track: song(7) }] },
+	)
+
+	await nav('liked')
+	await click(all('.row button.grow')[1])
+
+	const hearts = () =>
+		['#barHeart', '#now [data-action=heart]'].map((selector) =>
+			one(selector).getAttribute('aria-pressed'),
+		)
+
+	assert.deepEqual(hearts(), ['true', 'true'])
+	await click('#barHeart')
+	assert.deepEqual(hearts(), ['false', 'false'])
+	assert.equal(all('.row').length, 2)
+	await click('#mini')
+	await click('#now [data-action=heart]')
+	assert.deepEqual(hearts(), ['true', 'true'])
+	assert.deepEqual(
+		lists[0].items.map((x) => x.title),
+		['外部1', '曲目2', '曲目3'],
+	)
+	assert.equal(lists[0].items[0].song.key, imported.song.key)
+	await click('#collapse')
+	await click('.row [data-action=heart]')
+	assert.deepEqual(hearts(), ['false', 'false'])
+})
+
+test('随机播放 A → C → B 连续回退，历史耗尽不随机，切换到顺序后恢复原逻辑', async (t) => {
+	const { w, click, one } = await start(t, {
+		queue: rows(3),
+		index: 0,
+		mode: 3,
+	})
+
+	w.Math.random = () => 0.9
+	const title = () => one('#mini b').textContent
+	await click('#play')
+	await click('#next')
+	assert.equal(title(), '曲目3')
+	await click('#next')
+	assert.equal(title(), '曲目2')
+	await click('#prev')
+	assert.equal(title(), '曲目3')
+	await click('#prev')
+	assert.equal(title(), '曲目1')
+	await click('#prev')
+	assert.equal(title(), '曲目1')
+	await click('#mode')
+	await click('#prev')
+	assert.equal(title(), '曲目3')
+})
+
+test('队列弹窗直接移动、拖放和移除，不重播，随机回退跳过已移除的曲目', async (t) => {
+	const { w, click, all, one, calls, audio } = await start(t, {
+		queue: rows(3),
+		index: 0,
+		mode: 3,
+	})
+
+	w.Math.random = () => 0.9
+	await click('#play')
+	await click('#next')
+	await click('#next')
+	audio.currentTime = 19
+	const count = () => calls.filter((c) => c[0] === 'open').length
+	const before = count()
+	await click('#mini')
+	await click('#queue')
+	await click(all('.queue-up')[1])
+	assert.ok(
+		one('.queue-entry:first-child .queue-song').classList.contains('active'),
+	)
+	const drag = { dataTransfer: { setData() {} }, preventDefault() {} }
+	one('.queue-song').ondragstart(drag)
+	all('.queue-entry')[2].ondrop(drag)
+	assert.deepEqual(
+		all('.queue-song b').map((b) => b.textContent),
+		['曲目1', '曲目3', '曲目2'],
+	)
+	await click(all('.queue-remove')[1])
+	assert.equal(count(), before)
+	assert.equal(audio.currentTime, 19)
+	assert.ok(!audio.paused && one('#upNext').open)
+	await click('#closeQueue')
+	await click('#prev')
+	assert.equal(one('#mini b').textContent, '曲目1')
+})
+
+test('Windows 封面单击进入全屏歌词，同次点击不退出，鼠标键盘退出不影响播放', async (t) => {
+	const { w, click, one, audio, calls } = await start(
+		t,
+		{ queue: rows(1), index: 0 },
+		{
+			videoText: () => ({ subs: [{ lan: 'zh', subtitle_url: 'test' }] }),
+			subtitle: () => ({
+				body: [
+					{ from: 0, to: 2, content: '第一行' },
+					{ from: 2, to: 10, content: '第二行' },
+				],
+			}),
+		},
+	)
+
+	const doc = w.document
+	const stage = one('#panel')
+	stage.requestFullscreen = async () => {
+		doc.fullscreenElement = stage
+		doc.dispatchEvent(new w.Event('fullscreenchange'))
+	}
+
+	doc.exitFullscreen = async () => {
+		doc.fullscreenElement = null
+		doc.dispatchEvent(new w.Event('fullscreenchange'))
+	}
+
+	await click('#play')
+	await click('#mini')
+	audio.currentTime = 3
+
+	for (const event of [
+		new w.KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }),
+		new w.MouseEvent('mousemove', { screenX: 22 }),
+		new w.Event('pointerdown'),
+		new w.Event('wheel'),
+	]) {
+		await click('#sleeve')
+		assert.equal(doc.fullscreenElement, stage)
+		assert.ok(doc.body.classList.contains('immersive'))
+		one('#sleeve').dispatchEvent(
+			new w.MouseEvent('mousemove', { bubbles: true }),
+		)
+		assert.ok(doc.body.classList.contains('immersive'))
+		await new Promise((resolve) => w.setTimeout(resolve, 130))
+		assert.ok(one('#lyric1.active'))
+		w.dispatchEvent(event)
+		assert.equal(doc.fullscreenElement, null)
+		assert.ok(
+			doc.body.classList.contains('expanded') &&
+				!doc.body.classList.contains('immersive'),
+		)
+		assert.ok(!audio.paused)
+		assert.equal(audio.currentTime, 3)
+	}
+
+	assert.equal(calls.filter((c) => c[0] === 'open').length, 1)
+})
+
+test('右键封面只确认下载当前封面图片，取消不保存，也不触发屏保', async (t) => {
+	const { one, w, click, calls, submit } = await start(t, {
+		queue: [{ ...song(1), cover: 'https://i0.hdslb.com/example.png' }],
+		index: 0,
+	})
+
+	await click('#mini')
+
+	const open = () =>
+		one('#sleeve').dispatchEvent(
+			new w.MouseEvent('contextmenu', { button: 2, cancelable: true }),
+		)
+
+	open()
+	assert.equal(one('#heading').textContent, '下载当前封面图片？')
+	assert.ok(!w.document.body.classList.contains('immersive'))
+	await click('#dismiss')
+	assert.equal(calls.filter((c) => c[0] === 'saveCover').length, 0)
+	open()
+	await submit({})
+	assert.equal(calls.filter((c) => c[0] === 'saveCover').length, 1)
+	assert.equal(calls.filter((c) => c[0] === 'download').length, 0)
+})
+
+test('设置的数据保存位置可更改及恢复默认，开始前保存最新音乐库', async (t) => {
+	const location = { root: '旧目录', defaultDir: '旧目录', migrating: false }
+
+	const { click, one, nav, calls } = await start(
+		t,
+		{},
+		{
+			dataLocation: () => location,
+			changeDataLocation: (reset) => ({
+				...location,
+				root: reset ? '旧目录' : '新目录',
+			}),
+		},
+	)
+
+	await nav('settings')
+	await click('#sections button:nth-child(4)')
+	assert.ok(one('#resetData').disabled)
+	await click('#moveData')
+	assert.match(one('#dataPath').textContent, /新目录/)
+	assert.equal(calls.at(-2)[0], 'save')
+	assert.equal(calls.at(-1)[0], 'changeDataLocation')
+	await click('#resetData')
+	assert.match(one('#dataPath').textContent, /旧目录/)
 })

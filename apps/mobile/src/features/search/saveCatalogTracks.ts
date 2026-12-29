@@ -25,7 +25,9 @@ export async function saveCatalogTracks(
 		let added = 0
 
 		// 本地歌单按 sort_key 倒序显示。倒序分块写入，保持榜单顺序并限制 SQL 参数数量。
-		const ordered = items.map((item) => item.track).toReversed()
+		const ordered = [
+			...new Map(items.map(({ track }) => [track.uniqueKey, track])).values(),
+		].toReversed()
 
 		for (let offset = 0; offset < ordered.length; offset += 100) {
 			const chunk = ordered.slice(offset, offset + 100)

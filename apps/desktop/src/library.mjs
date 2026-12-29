@@ -18,6 +18,14 @@ export function validTrack(t) {
 		text(t.title) &&
 		text(t.bvid) &&
 		/^BV[a-zA-Z0-9]{10}$/.test(t.bvid) &&
+		(t.externalSong == null ||
+			(text(t.externalSong.key) &&
+				t.externalSong.key.startsWith('external::') &&
+				text(t.externalSong.title) &&
+				Array.isArray(t.externalSong.artists) &&
+				t.externalSong.artists.every(text) &&
+				Number.isFinite(t.externalSong.duration) &&
+				t.externalSong.duration >= 0)) &&
 		optionalString(t.artist) &&
 		optionalString(t.cover) &&
 		(t.part == null ||

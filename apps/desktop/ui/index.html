@@ -205,16 +205,27 @@
 			<div id="pane"></div>
 		</section>
 		<footer>
-			<button
-				id="mini"
-				aria-label="展开播放页"
-				aria-controls="panel"
-				aria-expanded="false"
-				disabled
-			>
-				<span class="thumb"><span class="placeholder">♫</span></span
-				><span class="grow"><b>暂未播放</b><small>选择一首歌曲</small></span>
-			</button>
+			<div class="footer-track">
+				<button
+					id="mini"
+					aria-label="展开播放页"
+					aria-controls="panel"
+					aria-expanded="false"
+					disabled
+				>
+					<span class="thumb"><span class="placeholder">♫</span></span
+					><span class="grow"><b>暂未播放</b><small>选择一首歌曲</small></span>
+				</button>
+				<span
+					class="quick"
+					hidden
+					><button
+						id="barHeart"
+						data-action="heart"
+						aria-label="收藏到我喜欢"
+					></button
+				></span>
+			</div>
 			<div id="center">
 				<div class="controls">
 					<button id="mode">顺序</button><button id="back">−15</button
@@ -328,7 +339,7 @@
 		>
 			<div class="tools">
 				<h3 class="grow">播放队列</h3>
-				<button id="manageQueue">管理队列</button>
+				<button id="saveQueue">另存为歌单</button>
 				<button
 					id="closeQueue"
 					aria-label="关闭播放队列"

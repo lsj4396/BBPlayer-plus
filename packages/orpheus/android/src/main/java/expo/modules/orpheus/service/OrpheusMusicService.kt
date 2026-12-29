@@ -385,7 +385,17 @@ class OrpheusMusicService : MediaLibraryService() {
 
         shuffleManager = ShuffleManager { player }
 
-        floatingLyricsManager = FloatingLyricsManager(this, player)
+        // 系统媒体键、通知栏和悬浮歌词也使用同一份回退历史。
+        val controls = object : androidx.media3.common.ForwardingPlayer(player!!) {
+            override fun seekToPreviousMediaItem() {
+                if (shuffleModeEnabled) shuffleManager.goBack() else super.seekToPreviousMediaItem()
+            }
+
+            override fun seekToPrevious() {
+                if (shuffleModeEnabled) shuffleManager.goBack() else super.seekToPrevious()
+            }
+        }
+        floatingLyricsManager = FloatingLyricsManager(this, controls)
         floatingLyricsManager.onClearLyricsRequested = { trackId ->
             lyricEventListeners.forEach { it.onLyricCleared(trackId) }
             sendRequestClearLyricsEvent(trackId)
@@ -431,7 +441,7 @@ class OrpheusMusicService : MediaLibraryService() {
             )
         }
 
-        mediaSession = MediaLibrarySession.Builder(this, player!!, callback)
+        mediaSession = MediaLibrarySession.Builder(this, controls, callback)
             .setId("OrpheusSession")
             .setSessionActivity(contentIntent)
             .setBitmapLoader(GlideBitmapLoader(this))
@@ -1191,7 +1201,15 @@ class OrpheusMusicService : MediaLibraryService() {
                 OrpheusTelemetry.update("speed" to playbackParameters.speed.takeIf { it != 1f })
             }
 
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                shuffleManager.history.clear()
+                if (shuffleModeEnabled) shuffleManager.history.record(player?.currentMediaItem?.mediaId)
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && player?.shuffleModeEnabled == true) {
+                    shuffleManager.history.record(player?.currentMediaItem?.mediaId)
+                }
                 if (isPlaying) finishedAtQueueEndId = null
                 val suppressionReason = player?.playbackSuppressionReason
                 val fields = mapOf(
@@ -1226,6 +1244,11 @@ class OrpheusMusicService : MediaLibraryService() {
                 mediaItem: androidx.media3.common.MediaItem?,
                 rawReason: Int
             ) {
+                if (mediaItem == null) {
+                    shuffleManager.history.clear()
+                } else if (player?.shuffleModeEnabled == true && player?.isPlaying == true) {
+                    shuffleManager.history.record(mediaItem.mediaId)
+                }
                 positionEstimator.invalidate()
                 // crossfade 是主播放器在过渡开始时跳到下一首，对用户来说就是自然切歌
                 val reason = if (crossfadeController?.isSeekingForCrossfade == true) {

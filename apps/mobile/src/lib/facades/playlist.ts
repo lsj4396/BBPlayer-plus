@@ -18,6 +18,7 @@ import {
 	type TrackService,
 } from '@/lib/services/trackService'
 import type { TraceParent } from '@/lib/tracing'
+import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import { playlistSyncWorker } from '@/lib/workers/PlaylistSyncWorker'
 import type { CreateArtistPayload } from '@/types/services/artist'
 import type {
@@ -457,11 +458,17 @@ export class PlaylistFacade {
 
 				if (trackResult.isErr()) throw trackResult.error
 				const trackIds = Array.from(trackResult.value.values())
+
+				// sort_key 递增、收藏页降序。整批倒序写入，避免逐首头插反转。
+				const orderedIds = isLikedPlaylist(playlist)
+					? trackIds.toReversed()
+					: trackIds
+
 				logger.debug('playlist.batch_add.tracks_created')
 
 				const addResult = await playlistSvc.addManyTracksToLocalPlaylist(
 					playlistId,
-					trackIds,
+					orderedIds,
 				)
 
 				if (addResult.isErr()) throw addResult.error

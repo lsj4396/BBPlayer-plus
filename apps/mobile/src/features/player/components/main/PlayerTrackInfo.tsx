@@ -1,10 +1,13 @@
 import { useIsPlaying, useSpectrumVisualizerEnabled } from '@bbplayer/orpheus'
 import { Computed } from '@legendapp/state/react'
+import { File, Paths } from 'expo-file-system'
 import type { ImageRef } from 'expo-image'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
+import { Asset, requestPermissionsAsync } from 'expo-media-library'
 import { useEffect, useState } from 'react'
 import {
+	Platform,
 	Pressable,
 	StyleSheet,
 	TouchableOpacity,
@@ -16,6 +19,7 @@ import { Text, TouchableRipple, useTheme } from 'react-native-paper'
 
 import IconButton from '@/components/common/IconButton'
 import QuickActions from '@/components/common/QuickActions'
+import { alert } from '@/components/modals/AlertModal'
 import SkinThumbUpBurst from '@/features/player/components/visuals/SkinThumbUpBurst'
 import { SpectrumVisualizer } from '@/features/player/components/visuals/SpectrumVisualizer'
 import { searchTrackTitle } from '@/features/player/utils/searchTrackTitle'
@@ -31,6 +35,34 @@ import {
 } from '@/theme/dimensions'
 import { getGradientColors } from '@/utils/color'
 import { storage } from '@/utils/mmkv'
+import toast from '@/utils/toast'
+
+// 从已显示的 ImageRef 导出完整 PNG，保留原图比例，不截取圆形封面或频谱。
+async function saveCover(cover: ImageRef) {
+	const name = 'bbplayer-cover-' + Date.now()
+	const output = new File(Paths.cache, name + '.png')
+
+	try {
+		if (Platform.OS !== 'android' || Platform.Version < 29) {
+			const permission = await requestPermissionsAsync(true)
+
+			if (!permission.granted) return toast.error('请允许保存图片到相册')
+		}
+
+		await Image.writeToCacheAsync(cover, name)
+
+		const path = await Image.getCachePathAsync(name)
+
+		if (!path) throw Error('封面导出失败')
+
+		await new File(path.startsWith('/') ? 'file://' + path : path).copy(output)
+		await Asset.create(output.uri)
+	} catch {
+		toast.error('封面保存失败，请检查相册权限和存储空间')
+	} finally {
+		if (output.exists) output.delete()
+	}
+}
 
 export function TrackInfo({
 	onArtistPress,
@@ -42,6 +74,7 @@ export function TrackInfo({
 	coverRef: ImageRef | null
 }) {
 	const { colors } = useTheme()
+
 	const [coverArea, setCoverArea] = useState({ width: 0, height: 0 })
 
 	const colorScheme = useColorScheme()
@@ -151,8 +184,27 @@ export function TrackInfo({
 								<TouchableOpacity
 									activeOpacity={0.8}
 									onPress={onPressCover}
-									disabled={!onPressCover}
-									accessibilityRole={onPressCover ? 'button' : 'image'}
+									onLongPress={() => {
+										if (!coverRef || pureWhiteBackground) return
+
+										alert(
+											'下载当前封面图片？',
+											'将「' + currentTrack.title + '」的封面保存到相册。',
+											[
+												{ text: '取消' },
+												{
+													text: '确定',
+													onPress: () => void saveCover(coverRef),
+												},
+											],
+										)
+									}}
+									accessibilityRole='button'
+									accessibilityHint={
+										coverRef && !pureWhiteBackground
+											? '长按保存封面图片'
+											: undefined
+									}
 									accessibilityLabel={
 										onPressCover
 											? podcast

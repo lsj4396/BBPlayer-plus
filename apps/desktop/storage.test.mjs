@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {
 	mkdtempSync,
+	mkdirSync,
+	existsSync,
 	readFileSync,
 	readdirSync,
 	rmSync,
@@ -10,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
+import { migrateData, readDataLocation } from './src/dataLocation.mjs'
 import { validLibrary } from './src/library.mjs'
 import { serveMedia } from './src/media.mjs'
 import { skinStore } from './src/skins.mjs'
@@ -210,4 +213,96 @@ test('外链歌曲在歌单、队列中保存及恢复，不能冒充已缓存�
 	)
 	item.song.duration = -1
 	assert.equal(validLibrary(value), false)
+})
+
+test('数据目录双向迁移和重启定位，保留会话与无关文件，复制中的新进度可写入', async (t) => {
+	const home = temp(t)
+	const target = join(temp(t), '音乐 资料')
+	const other = temp(t)
+	const audio = join('audio', 'a'.repeat(64) + '.m4a')
+
+	mkdirSync(target)
+	mkdirSync(join(home, 'audio'))
+	mkdirSync(join(home, 'skins'))
+	writeFileSync(join(home, 'library.json'), JSON.stringify(library()))
+	writeFileSync(join(home, 'library.json.bak'), JSON.stringify(library()))
+	writeFileSync(join(home, 'library.json.damaged-1'), 'old')
+	writeFileSync(join(home, 'Cookies'), 'session')
+	writeFileSync(join(home, 'audio', 'keep.txt'), 'other')
+	writeFileSync(join(home, audio), Buffer.alloc(512000))
+	writeFileSync(join(home, 'skins', '11.json'), 'skin')
+	writeFileSync(join(target, '无关.txt'), 'keep')
+	assert.equal(readDataLocation(home), home)
+
+	const moving = migrateData(home, home, target)
+
+	writeFileSync(
+		join(home, 'library.json'),
+		JSON.stringify({ ...library(), volume: 0.31 }),
+	)
+
+	const moved = await moving
+
+	assert.equal(readDataLocation(home), target)
+	assert.equal(moved.library.load().volume, 0.31)
+	assert.deepEqual(moved.retained, [])
+	assert.equal(existsSync(join(home, audio)), false)
+	assert.equal(readFileSync(join(home, 'Cookies'), 'utf8'), 'session')
+	assert.equal(readFileSync(join(home, 'audio', 'keep.txt'), 'utf8'), 'other')
+	assert.equal(readFileSync(join(target, audio)).length, 512000)
+	assert.equal(readFileSync(join(target, 'skins', '11.json'), 'utf8'), 'skin')
+	assert.equal(
+		readFileSync(join(target, 'library.json.damaged-1'), 'utf8'),
+		'old',
+	)
+	assert.ok(existsSync(join(target, 'library.json.bak')))
+	moved.library.save({ ...library(), volume: 0.6 })
+	await migrateData(home, target, other)
+	assert.equal(readDataLocation(home), other)
+	assert.equal(readFileSync(join(target, '无关.txt'), 'utf8'), 'keep')
+
+	const reset = await migrateData(home, other, home)
+
+	assert.equal(readDataLocation(home), home)
+	assert.equal(reset.library.load().volume, 0.6)
+	assert.equal(existsSync(join(home, audio)), true)
+})
+
+test('迁移拒绝嵌套、冲突和损坏的库，失败不切换，不覆盖现有文件', async (t) => {
+	const home = temp(t)
+	const target = temp(t)
+	const file = join(home, 'library.json')
+	const nested = join(home, 'child')
+
+	mkdirSync(nested)
+	writeFileSync(file, 'invalid')
+	writeFileSync(join(target, 'library.json'), 'user')
+	await assert.rejects(migrateData(home, home, target), /已有音乐库/)
+	assert.equal(readFileSync(join(target, 'library.json'), 'utf8'), 'user')
+	await assert.rejects(migrateData(home, home, nested), /相互独立/)
+	await assert.rejects(migrateData(home, home, temp(t)))
+	assert.equal(readDataLocation(home), home)
+	assert.equal(readFileSync(file, 'utf8'), 'invalid')
+	assert.equal(await migrateData(home, home, home), null)
+})
+
+test('外接盘不可用时不会自动回退为空音乐库', async (t) => {
+	const home = temp(t)
+	const target = join(temp(t), 'music')
+
+	mkdirSync(target)
+	writeFileSync(join(home, 'library.json'), JSON.stringify(library()))
+	await migrateData(home, home, target)
+	const pointer = join(home, 'data-location.json')
+	const saved = JSON.parse(readFileSync(pointer, 'utf8'))
+
+	writeFileSync(
+		pointer,
+		JSON.stringify({ ...saved, root: target + '-offline' }),
+	)
+	assert.throws(() => readDataLocation(home))
+	writeFileSync(pointer, JSON.stringify({ ...saved, id: 'wrong-drive' }))
+	assert.throws(() => readDataLocation(home))
+	writeFileSync(pointer, JSON.stringify(saved))
+	assert.equal(readDataLocation(home), target)
 })

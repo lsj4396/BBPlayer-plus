@@ -6,7 +6,6 @@ import { useRouter } from 'expo-router'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
 	StyleSheet,
-	ToastAndroid,
 	View,
 	Platform,
 	Alert,
@@ -282,12 +281,6 @@ export default function DownloadedPage() {
 			return PUBLIC_MUSIC_EXPORT_URI
 		}
 
-		ToastAndroid.showWithGravity(
-			'请选择需要导出到的目录',
-			ToastAndroid.SHORT,
-			ToastAndroid.BOTTOM,
-		)
-
 		return await Orpheus.selectDirectory()
 	}, [])
 
@@ -353,19 +346,7 @@ export default function DownloadedPage() {
 		const idsToExport =
 			selected.size > 0 ? Array.from(selected) : completedTasks.map((t) => t.id)
 
-		if (idsToExport.length === 0) {
-			if (Platform.OS === 'android') {
-				ToastAndroid.showWithGravity(
-					'没有可导出的歌曲',
-					ToastAndroid.SHORT,
-					ToastAndroid.BOTTOM,
-				)
-			} else {
-				Alert.alert('提示', '没有可导出的歌曲')
-			}
-
-			return
-		}
+		if (idsToExport.length === 0) return
 
 		if (Platform.OS !== 'android') {
 			Alert.alert('提示', '音频导出功能目前仅支持 Android 系统')

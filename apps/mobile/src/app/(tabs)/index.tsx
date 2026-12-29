@@ -14,7 +14,6 @@ import {
 	Platform,
 	Pressable,
 	StyleSheet,
-	ToastAndroid,
 	View,
 } from 'react-native'
 import { Searchbar, useTheme } from 'react-native-paper'
@@ -205,18 +204,6 @@ function SearchPageContent() {
 
 	useEffect(() => {
 		if (resolvedSharedPayloads.length === 0) return
-
-		if (resolvedSharedPayloads.length > 1) {
-			if (Platform.OS === 'android') {
-				ToastAndroid.show('收到多个共享内容，已忽略', ToastAndroid.SHORT)
-			} else {
-				alert(
-					'收到多个共享内容，已忽略',
-					'当前版本仅支持处理单个共享内容，已忽略其他内容',
-					[{ text: '确定' }],
-				)
-			}
-		}
 
 		const data = resolvedSharedPayloads[0]
 		let query: string | undefined

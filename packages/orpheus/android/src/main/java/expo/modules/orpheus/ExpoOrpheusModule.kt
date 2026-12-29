@@ -823,7 +823,11 @@ class ExpoOrpheusModule : Module() {
         }
 
         AsyncFunction("skipToPrevious") Coroutine { ->
-            withPlayerOnMainThread { currentPlayer ->
+            withServiceAndPlayerOnMainThread { service, currentPlayer ->
+                if (currentPlayer.shuffleModeEnabled) {
+                    if (service.shuffleManager.goBack()) prepareIfIdle(currentPlayer)
+                    return@withServiceAndPlayerOnMainThread
+                }
                 // When in REPEAT_MODE_ONE, always allow previous - wrap around if at the beginning
                 val mediaItemCount = currentPlayer.mediaItemCount
                 if (currentPlayer.repeatMode == Player.REPEAT_MODE_ONE
@@ -832,7 +836,7 @@ class ExpoOrpheusModule : Module() {
                 ) {
                     currentPlayer.seekTo(mediaItemCount - 1, C.TIME_UNSET)
                     prepareIfIdle(currentPlayer)
-                    return@withPlayerOnMainThread
+                    return@withServiceAndPlayerOnMainThread
                 }
 
                 if (currentPlayer.hasPreviousMediaItem()) {
@@ -875,12 +879,18 @@ class ExpoOrpheusModule : Module() {
         }
 
         AsyncFunction("getAdjacentTracks") Coroutine { ->
-            withPlayerOnMainThread { currentPlayer ->
+            withServiceAndPlayerOnMainThread { service, currentPlayer ->
                 val mediaItemCount = currentPlayer.mediaItemCount
                 val currentIdx = currentPlayer.currentMediaItemIndex
 
                 fun resolvePrev(): TrackRecord? {
                     if (mediaItemCount == 0 || currentIdx == C.INDEX_UNSET) return null
+                    if (currentPlayer.shuffleModeEnabled) {
+                        val idx = service.shuffleManager.previousIndex()
+                        return if (idx in 0 until mediaItemCount) {
+                            mediaItemToTrackRecord(currentPlayer.getMediaItemAt(idx))
+                        } else null
+                    }
                     if (currentPlayer.hasPreviousMediaItem()) {
                         val idx = currentPlayer.previousMediaItemIndex
                         if (idx in 0 until mediaItemCount) {

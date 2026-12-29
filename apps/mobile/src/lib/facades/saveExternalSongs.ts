@@ -35,7 +35,9 @@ export async function saveExternalSongs(
 					)
 
 		// 本地歌单按 sort_key 倒序展示，分块写入以限制 SQL 参数数量。
-		const ordered = songs.toReversed()
+		const ordered = [
+			...new Map(songs.map((song) => [externalSongKey(song), song])).values(),
+		].toReversed()
 
 		for (let offset = 0; offset < ordered.length; offset += 100) {
 			const chunk = ordered.slice(offset, offset + 100)

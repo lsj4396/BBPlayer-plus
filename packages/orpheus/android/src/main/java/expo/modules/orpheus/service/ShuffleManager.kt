@@ -35,6 +35,24 @@ import expo.modules.orpheus.util.GeneralStorage
 @OptIn(UnstableApi::class)
 class ShuffleManager(private val getPlayer: () -> ExoPlayer?) {
 
+    internal val history = ShuffleHistory()
+
+    fun previousIndex(consume: Boolean = false): Int {
+        val player = getPlayer() ?: return C.INDEX_UNSET
+        return history.previous(player.currentMediaItem?.mediaId, consume) { id ->
+            (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == id }
+                ?: C.INDEX_UNSET
+        }
+    }
+
+    fun goBack(): Boolean {
+        val player = getPlayer() ?: return false
+        val index = previousIndex(consume = true)
+        if (index == C.INDEX_UNSET) return false
+        player.seekTo(index, C.TIME_UNSET)
+        return true
+    }
+
     private var isShuffleEnabled = false
 
     val isEnabled: Boolean get() = isShuffleEnabled

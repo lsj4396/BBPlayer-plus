@@ -180,6 +180,12 @@ function isBusy(state?: DownloadState) {
 	)
 }
 
+export function useLiked(uniqueKey?: string) {
+	const { data } = usePlaylistsContainingTrack(uniqueKey)
+
+	return data?.some(isLikedPlaylist) ?? false
+}
+
 export default function QuickActions({
 	track,
 	player = false,
@@ -193,10 +199,8 @@ export default function QuickActions({
 }) {
 	const id = track?.uniqueKey
 	const { colors } = useTheme()
-	const { data: lists } = usePlaylistsContainingTrack(id)
+	const liked = useLiked(id)
 	const { data } = useBatchDownloadStatus(id ? [id] : [])
-
-	const liked = lists?.some(isLikedPlaylist) ?? false
 
 	const [working, setWorking] = useState('')
 	const [failed, setFailed] = useState('')
