@@ -590,3 +590,33 @@ function trackPage(source, page, result) {
 
 	return { items, total, more }
 }
+
+// 外链详情可能只返回首批曲目。补全时仅分页获取元数据，保留原接口提供的歌单信息。
+export async function completeExternalPlaylist(fetch, source, id, original) {
+	if (
+		original.tracks.length &&
+		original.tracks.length >= original.playlist.trackCount
+	)
+		return original
+	const tracks = []
+	const pages = new Set()
+
+	try {
+		for (let page = 1; ; page++) {
+			const result = await loadPlaylist(fetch, source, id, page)
+			const signature = JSON.stringify(result.items.map((item) => item.key))
+
+			if (pages.has(signature)) break
+			pages.add(signature)
+			tracks.push(...result.items)
+
+			if (!result.more || tracks.length >= original.playlist.trackCount) break
+		}
+	} catch (error) {
+		if (!original.tracks.length) throw error
+	}
+
+	return tracks.length > original.tracks.length
+		? { ...original, tracks }
+		: original
+}

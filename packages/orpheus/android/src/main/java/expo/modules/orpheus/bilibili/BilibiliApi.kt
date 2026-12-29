@@ -16,6 +16,12 @@ interface BilibiliApi {
         @QueryMap params: Map<String, String>
     ): Call<BilibiliApiResponse<BilibiliAudioStreamResponse>>
 
+    @GET("/x/web-interface/wbi/search/type")
+    fun searchSongs(
+        @Header("Cookie") cookie: String?,
+        @QueryMap params: Map<String, String>
+    ): Call<BilibiliApiResponse<SongSearchPage>>
+
     @GET("/x/player/pagelist")
     fun getPageList(
         @Header("Cookie") cookie: String? = null,

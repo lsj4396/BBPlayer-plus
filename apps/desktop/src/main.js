@@ -157,8 +157,6 @@ const actions = {
 	...skinStore(join(root, 'skins'), fetch, nativeImage),
 	shared,
 	...catalog,
-	match: (songs, job) =>
-		catalog.match(songs, (data) => emit('match', { ...data, job })),
 	login: signIn,
 	async logout() {
 		await biliSession().clearStorageData()

@@ -12,7 +12,6 @@ import {
 	usePlaylistsContainingTrack,
 } from '@/hooks/queries/db/playlist'
 import { useModalStore } from '@/hooks/stores/useModalStore'
-import generateUniqueTrackKey from '@/lib/services/genKey'
 import type { Playlist, Track } from '@/types/core/media'
 import type { ListRenderItemInfoWithExtraData } from '@/types/legendlist'
 import toast from '@/utils/toast'
@@ -94,12 +93,15 @@ const UpdateTrackLocalPlaylistsModal = memo(
 		const filteredPlaylists = useMemo(
 			() =>
 				allPlaylists?.filter(
-					(p) => p.type === 'local' && p.shareRole !== 'subscriber',
+					(p) =>
+						p.type === 'local' &&
+						p.shareRole !== 'subscriber' &&
+						(track.source !== 'local' || !p.shareId),
 				),
-			[allPlaylists],
+			[allPlaylists, track.source],
 		)
 
-		const uniqueKey = generateUniqueTrackKey(track).unwrapOr(undefined)
+		const uniqueKey = track.uniqueKey
 
 		if (!uniqueKey) toast.error('无法生成 uniqueKey')
 

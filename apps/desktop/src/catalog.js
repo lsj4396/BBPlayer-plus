@@ -16,6 +16,7 @@ import { parseDurationString } from '@/utils/time'
 
 import { fetch, bilibiliApiClient } from './bridge'
 import {
+	completeExternalPlaylist,
 	loadPlaylist,
 	loadPopular,
 	imageUrl,
@@ -130,7 +131,6 @@ export async function stream(t, quality) {
 		volume: source.volume,
 	}
 }
-let matching
 let searching
 export const catalog = {
 	async searchSkins(keyword, page) {
@@ -291,32 +291,19 @@ export const catalog = {
 		return unwrap(bili.getSubtitle({ url }))
 	},
 	async playlist(text) {
-		const input = parseExternalPlaylistInfo(text) || {
-			source: 'qq',
-			id: text.match(/qq\.com\/.*playlist\/(\d+)/)?.[1],
-		}
-		if (!input.id) throw Error('请粘贴带歌单 ID 的网易云或 QQ 音乐链接')
-		const result = await unwrap(
+		const input = parseExternalPlaylistInfo(text)
+		if (!input) throw Error('请粘贴带歌单 ID 的网易云或 QQ 音乐链接')
+		const original = await unwrap(
 			external.fetchExternalPlaylist(input.id, input.source),
+		)
+		const result = await completeExternalPlaylist(
+			fetch,
+			input.source,
+			input.id,
+			original,
 		)
 		if (!result.tracks.length) throw Error('歌单不可访问或没有歌曲')
 		return result
-	},
-	cancel() {
-		matching?.abort()
-	},
-	async match(songs, progress) {
-		matching?.abort()
-		const controller = new AbortController()
-		matching = controller
-		const res = await external.matchExternalPlaylist(
-			songs,
-			(n, total, { track: song, matchedVideo: v }, i) =>
-				!controller.signal.aborted &&
-				progress({ i, n, total, video: v ? track(v, song) : null }),
-			{ signal: controller.signal },
-		)
-		if (res.isErr() && !controller.signal.aborted) throw res.error
 	},
 	async candidates(q, source) {
 		const signal = AbortSignal.timeout(6000)

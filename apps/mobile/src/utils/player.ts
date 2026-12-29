@@ -197,6 +197,14 @@ async function addToQueue({
 	}
 }
 
+// 外链歌曲只有本地元数据，不能据此判断音频已下载。
+export function hasLocalAudio(track?: Track) {
+	return (
+		track?.source === 'local' &&
+		!track.localMetadata.localPath.startsWith('orpheus://')
+	)
+}
+
 function getInternalPlayUri(track: Track) {
 	if (track.source === 'bilibili') {
 		return track.bilibiliMetadata.isMultiPage

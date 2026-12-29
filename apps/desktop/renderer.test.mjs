@@ -1492,3 +1492,71 @@ for (const chart of [false, true]) {
 		},
 	)
 }
+
+test('外链歌单可清空、全选、跨页面保留勾选，保存后只在播放时匹配指定歌曲', async (t) => {
+	const lists = [{ name: '我喜欢', items: [] }]
+	const tracks = [outside(1), outside(2), outside(3), outside(1)]
+
+	const { click, all, one, nav, submit, calls } = await start(
+		t,
+		{ lists },
+		{
+			playlist: () => ({ playlist: { title: '外部歌单' }, tracks }),
+			chartMatches: (s) => [
+				{ score: 100, track: { ...song(s.rank), title: s.title } },
+			],
+		},
+	)
+
+	await nav('mine')
+	await click('#import')
+	await submit({ link: 'https://music.163.com/playlist?id=123' })
+	const boxes = () => all('#view .row input')
+	assert.equal(boxes().length, 4)
+	assert.ok(boxes().every((box) => box.checked))
+	await click('#externalToggle')
+	assert.ok(one('#externalSave').disabled)
+	await click('#externalToggle')
+	assert.ok(boxes().every((box) => box.checked))
+	await click(boxes()[1])
+	await nav('liked')
+	await nav('mine')
+	await click('#import')
+	assert.equal(boxes()[1].checked, false)
+	await click('#externalSave')
+	assert.deepEqual(
+		Array.from(lists[1].items, (track) => track.title),
+		['外部1', '外部3'],
+	)
+	assert.ok(lists[1].items.every((track) => !track.bvid))
+	assert.ok(
+		!calls.some(([name]) => ['match', 'chartMatches', 'open'].includes(name)),
+	)
+	await click(all('#view .row button.grow')[1])
+	assert.deepEqual(
+		calls.filter(([name]) => name === 'chartMatches').map((c) => c[1].title),
+		['外部3'],
+	)
+	assert.equal(calls.find((c) => c[0] === 'open')[1].bvid, song(3).bvid)
+})
+
+test('恢复外链队列不主动匹配，点击无结果的歌曲不会自动搜索整张歌单', async (t) => {
+	const queue = [1, 2].map((i) => ({
+		title: '外部' + i,
+		song: { ...outside(i), key: 'external::' + i },
+	}))
+
+	const { calls, click } = await start(
+		t,
+		{ queue, index: 0 },
+		{ chartMatches: () => [] },
+	)
+
+	assert.ok(!calls.some((c) => c[0] === 'chartMatches'))
+	await click('#play')
+	assert.deepEqual(
+		calls.filter((c) => c[0] === 'chartMatches').map((c) => c[1].title),
+		['外部1'],
+	)
+	assert.ok(!calls.some((c) => c[0] === 'open'))
+})

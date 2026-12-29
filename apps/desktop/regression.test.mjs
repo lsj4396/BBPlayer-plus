@@ -4,14 +4,20 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { err, ok } from 'neverthrow'
 
+import {
+	externalPlayUri,
+	importSelection,
+} from '../mobile/src/lib/utils/importSelection.ts'
 import { importTitle } from '../mobile/src/lib/utils/importTitle.ts'
 import { listQueue, nextQueue } from '../mobile/src/lib/utils/listQueue.ts'
 import { rankMusic } from '../mobile/src/lib/utils/musicRank.ts'
+import { parseExternalPlaylistInfo } from '../mobile/src/lib/utils/playlistUrlParser.ts'
 import { sameSongTitle } from '../mobile/src/lib/utils/songTitle.ts'
 
 import { sameTitle, cachedLyrics, exactLyrics } from './src/lyrics.mjs'
 import { serveMedia } from './src/media.mjs'
 import {
+	completeExternalPlaylist,
 	loadPlaylist,
 	loadPopular,
 	searchPlaylists,
@@ -760,5 +766,108 @@ test('QQ 歌单备用接口按平台 ID 区分同名、等长的两个版本', a
 	assert.deepEqual(
 		result.items.map((v) => v.key),
 		['qqmusic:one', 'qqmusic:two'],
+	)
+})
+
+test('两端解析歌单链接时区分歌曲、用户与歌单 ID，识别 QQ 路径和分享文案', () => {
+	for (const [url, source, id] of [
+		['分享 https://music.163.com/#/playlist?uid=4321&id=123', 'netease', '123'],
+		['https://y.qq.com/n/ryqq/playlist/456?userid=911', 'qq', '456'],
+		['https://y.qq.com/n/yqq/playsquare/789.html', 'qq', '789'],
+		[
+			'https://i.y.qq.com/n2/m/share/details/taoge.html?disstid=987',
+			'qq',
+			'987',
+		],
+	])
+		assert.deepEqual(parseExternalPlaylistInfo(url), { source, id })
+
+	for (const bad of [
+		'https://music.163.com/song?id=234',
+		'https://music.163.com/playlist?uid=123',
+		'https://notqq.com/playlist/666',
+	])
+		assert.equal(parseExternalPlaylistInfo(bad), null)
+})
+
+test('长歌单按原顺序选曲和去重，音源请求保留特殊字符与多个歌手', () => {
+	const songs = Array.from({ length: 321 }, (_, i) => ({
+		title: '歌曲&?+' + i,
+		artists: ['甲 & 乙', 'A+B'],
+		album: '专辑#1',
+		duration: 201600,
+	}))
+
+	const selected = importSelection([...songs, songs[0]], new Set([0, 1, 205]))
+	assert.equal(selected.length, 319)
+	assert.equal(selected[0], songs[2])
+	assert.equal(selected.at(-1), songs[0])
+	assert.equal(importSelection([...songs, songs[1]], new Set()).length, 321)
+	assert.equal(importSelection(songs, new Set(songs.keys())).length, 0)
+	const uri = new URL(externalPlayUri(selected[0]))
+	assert.equal(uri.searchParams.get('song'), songs[2].title)
+	assert.deepEqual(uri.searchParams.getAll('artist'), songs[2].artists)
+	assert.equal(uri.searchParams.get('seconds'), '202')
+	assert.equal(uri.searchParams.has('bvid'), false)
+})
+
+test('网易云详情截断时分页补全歌曲信息，不请求音源，保留原始顺序', async () => {
+	const ids = Array.from({ length: 105 }, (_, i) => ({ id: i + 1 }))
+
+	const original = {
+		playlist: { title: '测试歌单', trackCount: 105 },
+		tracks: [{ title: '首曲' }],
+	}
+
+	const urls = []
+
+	const fetch = async (url) => {
+		urls.push(url)
+
+		if (url.includes('/playlist/detail'))
+			return Response.json({ playlist: { trackIds: ids, tracks: [] } })
+		const batch = JSON.parse(new URL(url).searchParams.get('ids'))
+
+		return Response.json({
+			songs: batch
+				.toReversed()
+				.map((id) => ({ id, name: '歌曲' + id, dt: 100000 })),
+		})
+	}
+
+	const expanded = await completeExternalPlaylist(
+		fetch,
+		'netease',
+		'900',
+		original,
+	)
+
+	assert.equal(expanded.playlist, original.playlist)
+	assert.deepEqual(
+		expanded.tracks.map((t) => t.title),
+		ids.map(({ id }) => '歌曲' + id),
+	)
+	assert.equal(urls.length, 3)
+	assert.ok(
+		urls.every(
+			(url) =>
+				url.includes('/playlist/detail') || url.includes('/song/detail/'),
+		),
+	)
+	assert.equal(
+		await completeExternalPlaylist(fetch, 'netease', '900', expanded),
+		expanded,
+	)
+	assert.equal(urls.length, 3)
+	assert.equal(
+		await completeExternalPlaylist(
+			async () => {
+				throw Error('断网')
+			},
+			'netease',
+			'900',
+			original,
+		),
+		original,
 	)
 })

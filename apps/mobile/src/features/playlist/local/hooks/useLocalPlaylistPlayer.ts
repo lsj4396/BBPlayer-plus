@@ -6,7 +6,7 @@ import { playlistService } from '@/lib/services/playlistService'
 import type { Track } from '@/types/core/media'
 import { toastAndLogError } from '@/utils/error-handling'
 import { addToQueue } from '@/utils/player'
-import { getInternalPlayUri } from '@/utils/player'
+import { getInternalPlayUri, hasLocalAudio } from '@/utils/player'
 import toast from '@/utils/toast'
 
 const SCOPE = 'UI.Playlist.Local.Player'
@@ -40,7 +40,7 @@ export function useLocalPlaylistPlayer(
 				const keys = new Set<string>()
 
 				for (const track of tracks) {
-					if (track.source === 'local') {
+					if (hasLocalAudio(track)) {
 						keys.add(track.uniqueKey)
 						continue
 					}

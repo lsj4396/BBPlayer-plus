@@ -56,3 +56,12 @@ export function loadChartTracks(
 	page: number,
 ): Promise<CatalogPage>
 export function imageUrl(value?: string): string
+
+export function completeExternalPlaylist<
+	T extends { playlist: { trackCount: number }; tracks: GenericTrack[] },
+>(
+	fetch: Transport,
+	source: 'qq' | 'netease',
+	id: string,
+	original: T,
+): Promise<{ playlist: T['playlist']; tracks: GenericTrack[] }>

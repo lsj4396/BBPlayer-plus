@@ -570,6 +570,7 @@ object DownloadUtil {
                 var resolveStatus = SpanStatus.INTERNAL_ERROR
                 try {
                     val bvid = uri.getQueryParameter("bvid")
+                        ?: BilibiliRepository.matchSong(uri, OrpheusConfig.bilibiliCookie, resolveSpan)
                     val cid = uri.getQueryParameter("cid")?.toLongOrNull()
                     // q 已经是降级后的档位，这里不再按设备能力重新判断，保证和缓存 key 一致
                     val requested = qualityParamOf(requestUri)
@@ -577,7 +578,7 @@ object DownloadUtil {
                     val preferred = preferredQualityParamOf(requestUri) ?: requested
                     val request = AudioQualityStore.requestFor(requested)
                     val resolved = BilibiliRepository.resolveAudioUrls(
-                        bvid = bvid!!,
+                        bvid = bvid,
                         cid = cid,
                         audioQuality = request.audioQuality,
                         enableDolby = request.enableDolby,

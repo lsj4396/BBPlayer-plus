@@ -24,6 +24,7 @@ import Animated, {
 
 import ActivityIndicator from '@/components/common/ActivityIndicator'
 import { MenuView } from '@/components/common/FunctionalMenu'
+import { GlassBackdrop } from '@/components/common/Glass'
 import IconButton from '@/components/common/IconButton'
 import PlaylistDetailLayout from '@/components/layout/PlaylistDetailLayout'
 import { alert } from '@/components/modals/AlertModal'
@@ -84,7 +85,7 @@ import type { Track } from '@/types/core/media'
 import { toastAndLogError } from '@/utils/error-handling'
 import * as Haptics from '@/utils/haptics'
 import { resolveBilibiliImageUrl } from '@/utils/imageUrl'
-import { getInternalPlayUri } from '@/utils/player'
+import { getInternalPlayUri, hasLocalAudio } from '@/utils/player'
 import toast from '@/utils/toast'
 
 const SORT_ICON = Icon.select({
@@ -462,7 +463,7 @@ function LocalPlaylistContent({
 		const urisToCheck: { uniqueKey: string; uri: string }[] = []
 
 		for (const track of displayedSourceTracks) {
-			if (track.source === 'local') {
+			if (hasLocalAudio(track)) {
 				keys.add(track.uniqueKey)
 				continue
 			}
@@ -1370,6 +1371,7 @@ function LocalPlaylistContent({
 
 	return (
 		<View style={[styles.container, { backgroundColor }]}>
+			<GlassBackdrop />
 			<PlaylistPlayerPreferenceDialog
 				playlist={playlistMetadata}
 				visible={playerPreferenceVisible}

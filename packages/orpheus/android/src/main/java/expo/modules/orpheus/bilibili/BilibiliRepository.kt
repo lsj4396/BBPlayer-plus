@@ -376,6 +376,33 @@ object BilibiliRepository {
                 Regex("""/v\d+/resource(?:/.*)?""").matches(uri.path.orEmpty()))
     }
 
+    // 仅在播放器请求外部曲目的数据时查找视频。缓存成功结果，网络失败时允许重试。
+    private val songMatches = android.util.LruCache<String, String>(256)
+
+    fun matchSong(uri: Uri, cookie: String?, parent: ISpan?): String {
+        val key = uri.toString()
+        songMatches.get(key)?.let { return it }
+        val title = uri.getQueryParameter("song")?.takeIf { it.isNotBlank() }
+            ?: throw IOException("缺少外部歌曲名称")
+        val artists = uri.getQueryParameters("artist")
+        val duration = uri.getQueryParameter("seconds")?.toIntOrNull() ?: 0
+        val (imgKey, subKey) = getWbiKeys(parent)
+        val params = WbiUtil.sign(mapOf(
+            "keyword" to (listOf(title) + artists).joinToString(" "),
+            "search_type" to "video",
+            "page" to "1",
+        ), imgKey, subKey)
+        val response = execute(parent, { api.searchSongs(cookie, params) }) { it.code }
+        val body = response.body()
+        if (!response.isSuccessful || body?.code != 0) {
+            throw IOException("音源搜索失败：${body?.message ?: response.code()}")
+        }
+        val bvid = bestSongVideo(title, artists, duration, body.data?.result.orEmpty())
+            ?: throw IOException("没有匹配的音源")
+        songMatches.put(key, bvid)
+        return bvid
+    }
+
     fun getFirstCid(bvid: String, cookie: String?, parent: ISpan? = null): Long {
         val response = execute(parent, { api.getPageList(cookie = cookie, bvid = bvid) }) { it.code }
 

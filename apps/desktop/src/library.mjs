@@ -46,11 +46,20 @@ export function validList(list) {
 	return (
 		text(list?.name) &&
 		Array.isArray(list.items) &&
-		list.items.every(validTrack)
+		list.items.every(
+			(t) =>
+				validTrack(t) ||
+				(validQueued(t) &&
+					t.song.key.startsWith('external::') &&
+					optionalString(t.artist) &&
+					optionalString(t.cover) &&
+					Number.isFinite(t.song.duration) &&
+					t.song.duration >= 0),
+		)
 	)
 }
 
-// 队列允许尚未匹配的视频占位项，歌单、缓存和历史只接受已确定的曲目。
+// 队列允许尚未匹配的视频占位项，歌单还可保存外链歌曲信息，缓存和历史只接受已确定的曲目。
 export function validLibrary(db) {
 	return (
 		db?.version === 1 &&

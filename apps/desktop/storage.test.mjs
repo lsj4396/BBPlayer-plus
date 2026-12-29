@@ -181,3 +181,33 @@ test('主题缓存仅下载 B 站图片，失败时保留已安装文件，支�
 	await store.removeSkin(42)
 	assert.deepEqual(await store.installedSkins(), [])
 })
+
+test('外链歌曲在歌单、队列中保存及恢复，不能冒充已缓存音频', (t) => {
+	const path = join(temp(t), 'library.json')
+	const value = library()
+
+	const item = {
+		title: '未匹配',
+		artist: '作者',
+		song: {
+			title: '未匹配',
+			artists: ['作者'],
+			key: 'external::1',
+			duration: 66000,
+		},
+	}
+
+	value.lists[0].items.push(item)
+	value.queue.push(item)
+	const store = libraryStore(path)
+	store.load()
+	store.save(value, true)
+	assert.deepEqual(libraryStore(path).load().lists, value.lists)
+	assert.equal(validLibrary({ ...value, downloads: [item] }), false)
+	assert.equal(
+		validLibrary({ ...value, history: [{ t: item, date: 1, seconds: 20 }] }),
+		false,
+	)
+	item.song.duration = -1
+	assert.equal(validLibrary(value), false)
+})

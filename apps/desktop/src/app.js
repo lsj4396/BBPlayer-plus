@@ -5,7 +5,7 @@ import {
 	subtitlesToLrc,
 } from '@/features/player/utils/subtitles'
 import { prepareCatalogImport } from '@/lib/services/catalogImport.mjs'
-import { importTitle } from '@/lib/utils/importTitle'
+import { externalSongKey, importSelection } from '@/lib/utils/importSelection'
 import { listQueue, nextQueue } from '@/lib/utils/listQueue'
 import {
 	searchNames,
@@ -1128,12 +1128,10 @@ function quick(t, player = false, song) {
 			el.disabled = true
 			try {
 				const target = song ? virtual(song) : t
-				const item = await resolvedTrack(
-					target,
-					false,
-					false,
-					() => el.isConnected,
-				)
+				const item =
+					target.song?.key.startsWith('external::') && action !== 'download'
+						? target
+						: await resolvedTrack(target, false, false, () => el.isConnected)
 				if (!item || !el.isConnected) return
 				if (action === 'heart') toggleHeart(item)
 				else if (action === 'next') insertNext(item)
@@ -1356,13 +1354,13 @@ async function trackMenu(t, i, items, { list, offline, queue }) {
 	const r = await ask(
 		t.title,
 		'<p>' +
-			esc(t.videoTitle || t.bvid) +
+			esc(t.videoTitle || t.bvid || '播放时匹配音源') +
 			'</p>' +
 			select('操作', 'action', options, 'next'),
 	)
 	if (!r) return
 	if (r.action === 'remove') return removeQueued(t)
-	if (!t.bvid) {
+	if (!t.bvid && !['delete', 'edit', 'add', 'next'].includes(r.action)) {
 		t = await resolvedTrack(t)
 		if (!t) return
 	}
@@ -1405,6 +1403,11 @@ async function trackMenu(t, i, items, { list, offline, queue }) {
 				if (list.items !== items || items[i] !== t)
 					return toast('歌单已变化，请重新选择')
 				Object.assign(t, { title: d.title.trim(), artist: d.artist.trim() })
+				if (t.song && !t.bvid) {
+					t.song.title = t.title
+					t.song.artists = t.artist.split(' / ').filter(Boolean)
+					t.song.key = externalSongKey(t.song)
+				}
 				if (current === t) refreshCurrent()
 			}
 			break
@@ -1414,6 +1417,7 @@ async function trackMenu(t, i, items, { list, offline, queue }) {
 	listPage(list)
 }
 async function favorite(items) {
+	if (items.some((t) => !t.bvid)) return toast('请先选择已匹配音源的歌曲')
 	if (!user) return toast('请先登录 B 站')
 	const folders = await call('browse', 'fav', user.mid)
 	if (!folders.length) return toast('暂无可用收藏夹')
@@ -1506,7 +1510,11 @@ async function resolvedTrack(
 	const track = { ...selected.track, external: true }
 	selectedVersions.set(id, track)
 	for (const el of document.querySelectorAll('[data-external]'))
-		if (el.dataset.external === id) el.dataset.item = key(track)
+		if (
+			el.dataset.external === id &&
+			!(id.startsWith('external::') && el.dataset.action === 'heart')
+		)
+			el.dataset.item = key(track)
 	refreshButtons()
 	return track
 }
@@ -2104,12 +2112,15 @@ function historyPage(ranking = false) {
 }
 function queuePage() {
 	page('播放队列', null, null, queuePage).append(
-		button('另存为歌单', () => create(db.queue.filter((t) => t.bvid))),
+		button('另存为歌单', () =>
+			create(
+				db.queue.filter((t) => t.bvid || t.song?.key.startsWith('external::')),
+			),
+		),
 	)
 	showRows(db.queue, { queue: true })
 }
-let loadingImport = false,
-	matchJob = 0
+let loadingImport = false
 async function startImport() {
 	if (session) return review()
 	if (loadingImport) return toast('正在读取歌单，请稍候')
@@ -2122,13 +2133,7 @@ async function startImport() {
 	loadingImport = true
 	try {
 		const { playlist, tracks } = await call('playlist', r.link)
-		session = {
-			playlist,
-			tracks,
-			matches: [],
-			running: false,
-			manual: new Set(),
-		}
+		session = { playlist, tracks, excluded: new Set() }
 	} finally {
 		loadingImport = false
 	}
@@ -2136,117 +2141,97 @@ async function startImport() {
 		if ($('import')) $('import').textContent = '继续导入'
 		return toast('歌单已读取，请在「我的歌单」中继续导入')
 	}
-	await matchAll()
-}
-async function matchAll() {
-	const s = session
-	if (!s || s.running) return
-	s.job = ++matchJob
-	s.running = true
 	review()
-	try {
-		await call('match', s.tracks, s.job)
-	} finally {
-		s.running = false
-		if (s === session && s.page === viewId) review()
-	}
 }
 function review() {
 	if (!session) return playlists()
-	const s = session,
-		bar = page(s.playlist.title, 'mine', 0, review)
-	s.page = viewId
-	bar.append(
-		button(s.running ? '暂停匹配' : '重新匹配', () =>
-			s.running ? call('cancel') : matchAll(),
-		),
-		button('放弃', async () => {
-			if (!(await ask('放弃本次导入？', ''))) return
+	const s = session
+	const bar = page(s.playlist.title, 'mine', 0, review)
+	const boxes = []
+	const toggle = button('清空选择', () => {
+		const clear = !s.excluded.size
+		s.excluded.clear()
+		boxes.forEach((box, index) => {
+			box.checked = !clear
+			if (clear) s.excluded.add(index)
+		})
+		update()
+	})
+	const submit = button(
+		'导入所选',
+		() => {
 			if (session !== s) return
-			await call('cancel')
-			session = null
-			playlists()
-		}),
-	)
-	const count = s.matches.filter(Boolean).length
-	const saveBtn = button(
-		'保存已匹配曲目',
-		async () => {
-			if (!s.matches.some(Boolean)) return toast('请先匹配歌曲')
-			if (s.running) await call('cancel')
-			const items = unique(s.matches.filter(Boolean))
-			if (
-				!(await ask(
-					'保存到本地歌单',
-					items.length + ' 首，未匹配和重复项将跳过',
-				))
-			)
-				return
-			if (session !== s) return
+			const items = importSelection(s.tracks, s.excluded).map((song) => ({
+				title: song.title,
+				artist: song.artists.join(' / '),
+				cover: song.coverUrl,
+				duration: song.duration / 1000,
+				song: { ...song, key: externalSongKey(song) },
+			}))
+			if (!items.length) return toast('请先选择歌曲')
 			const list = { name: s.playlist.title, items }
 			db.lists.push(list)
 			session = null
 			save()
 			listPage(list)
+			toast('已导入 ' + items.length + ' 首歌曲，播放时匹配音源')
 		},
 		'primary',
 	)
-	bar.append(saveBtn)
-	s.status = message(
-		view,
-		'已匹配 ' + count + ' / ' + s.tracks.length + ' · 保存时保留左侧原歌名',
+	submit.id = 'externalSave'
+	toggle.id = 'externalToggle'
+	bar.append(
+		toggle,
+		submit,
+		button('放弃', async () => {
+			if (!(await ask('放弃本次导入？', '')) || session !== s) return
+			session = null
+			playlists()
+		}),
 	)
-	s.nodes = s.tracks.map((song, i) => {
-		const el = document.createElement('div')
-		el.className = 'row'
-		el.innerHTML =
+	const status = message(view, '')
+	function update() {
+		const count = s.tracks.length - s.excluded.size
+		toggle.textContent = s.excluded.size ? '全选' : '清空选择'
+		submit.disabled = !count
+		status.textContent =
+			'已选 ' +
+			count +
+			' / ' +
+			s.tracks.length +
+			' · 只保存歌曲信息，播放时匹配音源。重复歌曲将合并。' +
+			(s.tracks.length < s.playlist.trackCount
+				? '平台仅返回 ' +
+					s.tracks.length +
+					'/' +
+					s.playlist.trackCount +
+					' 首。'
+				: '')
+	}
+	s.tracks.forEach((song, index) => {
+		const row = document.createElement('label')
+		row.className = 'row'
+		row.innerHTML =
+			'<input type="checkbox">' +
+			art({ cover: song.coverUrl }) +
 			'<div class="grow"><b>' +
 			esc(song.title) +
 			'</b><small>' +
 			esc(song.artists.join(' / ')) +
-			'</small></div><small class="grow"></small>'
-		const label = el.lastChild
-		label.textContent =
-			s.matches[i]?.videoTitle ||
-			(s.matches[i] === null ? '未匹配' : '等待匹配')
-		el.append(
-			button('选择视频', async () => {
-				const q = await ask(
-					'手动匹配',
-					input(
-						'关键词或 BV 号',
-						'q',
-						song.title + ' ' + song.artists.join(' '),
-					),
-				)
-				if (!q?.q) return
-				const items = await call('search', q.q)
-				if (session !== s || s.page !== viewId) return
-				const pick = await ask(
-					song.title,
-					select('对应视频', 'i', {
-						...items.map((t) => t.title + ' · ' + time(t.duration)),
-						skip: '跳过此曲',
-					}),
-				)
-				if (!pick) return
-				const v = items[pick.i]
-				s.manual.add(i)
-				s.matches[i] = v
-					? {
-							...v,
-							...importTitle(song.title, v.title),
-							artist: song.artists.join(' / ') || v.artist,
-							album: song.album,
-							cover: song.coverUrl || v.cover,
-						}
-					: null
-				if (s.page === viewId) review()
-			}),
-		)
-		view.append(el)
-		return label
+			'</small></div><small>' +
+			time(song.duration / 1000) +
+			'</small>'
+		const box = row.querySelector('input')
+		box.checked = !s.excluded.has(index)
+		box.onchange = () => {
+			if (box.checked) s.excluded.delete(index)
+			else s.excluded.add(index)
+			update()
+		}
+		boxes.push(box)
+		view.append(row)
 	})
+	update()
 }
 let current,
 	playWhenReady = false,
@@ -2413,7 +2398,7 @@ function openQueue() {
 			'',
 			() => {
 				$('upNext').close()
-				void play(index)
+				void play(index, false, true, db.queue, 1, true).catch(toast)
 			},
 			index === db.index ? 'active' : '',
 		)
@@ -2465,7 +2450,11 @@ function removeQueued(item) {
 	if (replace || !db.queue.length) clearPlayback()
 	save()
 	queuePage()
-	if (replace && db.queue.length) return play(db.index, false, auto)
+	if (replace && db.queue.length) {
+		if (!auto && db.queue[db.index].song?.key.startsWith('external::'))
+			return showTrack(db.queue[db.index])
+		return play(db.index, false, auto)
+	}
 }
 function resetProgress() {
 	$('at').textContent = $('end').textContent = '0:00'
@@ -2476,12 +2465,8 @@ function resetProgress() {
 function playSet(items, i = 0) {
 	if (!items[i]) return
 	const queue = listQueue(items, items[i], key)
-	return play(
-		queue.findIndex((t) => key(t) === key(items[i])),
-		false,
-		true,
-		queue,
-	)
+	const index = queue.findIndex((t) => key(t) === key(items[i]))
+	return play(index, false, true, queue, 1, true).catch(toast)
 }
 async function play(
 	i,
@@ -2489,6 +2474,7 @@ async function play(
 	auto = true,
 	queue = db.queue,
 	direction = 1,
+	explicit = false,
 ) {
 	if (!queue.length) return toast('请先选择曲目')
 	selectionId++
@@ -2500,12 +2486,17 @@ async function play(
 		if (count >= queue.length) return toast('队列中没有匹配的歌曲')
 		const item = queue[index]
 		if (!item) return
+		const direct = explicit && item.song?.key.startsWith('external::')
 		const t = await resolvedTrack(
 			item,
 			false,
-			true,
+			!direct,
 			() => id === requestId && selection === selectionId,
-		).catch(() => null)
+		).catch((error) => {
+			if (direct && id === requestId && selection === selectionId) toast(error)
+			return null
+		})
+		if (direct && !t) return
 		if (
 			id !== requestId ||
 			selection !== selectionId ||
@@ -2513,6 +2504,14 @@ async function play(
 			queue[index] !== item
 		)
 			return
+		if (direct && t) {
+			const existing = queue.findIndex((other) => key(other) === key(t))
+			if (existing >= 0) {
+				queue.splice(index, 1)
+				index = existing > index ? existing - 1 : existing
+			} else queue[index] = t
+			break
+		}
 		if (t && !queue.some((other) => key(other) === key(t))) {
 			queue[index] = t
 			break
@@ -2616,7 +2615,8 @@ async function toggle() {
 		pausePlayback()
 		return
 	}
-	if (!current || audio.error || !audio.src) return play(db.index, true)
+	if (!current || audio.error || !audio.src)
+		return play(db.index, true, true, db.queue, 1, true)
 	if (audio.paused) {
 		await context.resume()
 		await audio.play()
@@ -3353,19 +3353,6 @@ onEvent((name, data) => {
 	if (name === 'key') return [() => step(-1), toggle, () => step(1)][data]()
 	if (name === 'account') return account()
 	if (name === 'floatClosed') floating = false
-	if (
-		name === 'match' &&
-		session?.running &&
-		data.job === session.job &&
-		session.nodes[data.i]
-	) {
-		if (!session.manual.has(data.i)) {
-			session.matches[data.i] = data.video
-			session.nodes[data.i].textContent = data.video?.videoTitle || '未匹配'
-		}
-		session.status.textContent =
-			'正在匹配 ' + data.n + ' / ' + data.total + ' · 保留原歌名'
-	}
 })
 async function init() {
 	try {
@@ -3523,7 +3510,9 @@ async function init() {
 	void showChart()
 	void account()
 	if (db.downloads.length) void reconcileDownloads().catch(toast)
-	if (db.queue.length) await play(db.index, true, false)
+	if (db.queue[db.index]?.song?.key.startsWith('external::'))
+		showTrack(db.queue[db.index])
+	else if (db.queue.length) await play(db.index, true, false)
 	else {
 		$('now').innerHTML = '<img src="icon.png"><h3>BBPlayer</h3>'
 		void panel('歌词')

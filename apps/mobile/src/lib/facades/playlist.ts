@@ -288,7 +288,11 @@ export class PlaylistFacade {
 				let finalArtistId: number | undefined =
 					trackPayload.artistId ?? undefined
 
-				if (finalArtistId === undefined && artistPayload) {
+				if (
+					trackPayload.source !== 'local' &&
+					finalArtistId === undefined &&
+					artistPayload
+				) {
 					const artistIdRes = await artistSvc.findOrCreateArtist(artistPayload)
 
 					if (artistIdRes.isErr()) throw artistIdRes.error
@@ -300,10 +304,14 @@ export class PlaylistFacade {
 				})
 
 				// step2: 解析/创建 Track
-				const trackRes = await trackSvc.findOrCreateTrack({
-					...trackPayload,
-					artistId: finalArtistId ?? undefined,
-				})
+				// 外链歌曲已保存到本机，没有远程歌手 ID 或 BV 号，直接复用对应记录。
+				const trackRes =
+					trackPayload.source === 'local' && trackPayload.uniqueKey
+						? await trackSvc.getTrackByUniqueKey(trackPayload.uniqueKey)
+						: await trackSvc.findOrCreateTrack({
+								...trackPayload,
+								artistId: finalArtistId ?? undefined,
+							})
 
 				if (trackRes.isErr()) throw trackRes.error
 				const trackId = trackRes.value.id

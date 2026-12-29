@@ -1,22 +1,28 @@
 export const parseExternalPlaylistInfo = (
 	text: string,
 ): { id: string; source: 'netease' | 'qq' } | null => {
-	// Netease Music
-	if (text.includes('music.163.com')) {
-		const result = /id=(\d+)/.exec(text)
+	// 分享文案中可能带有昵称、uid 和其它链接，只在同一条歌单链接中取 ID。
+	const links = text.matchAll(
+		/(?:^|[^\w.-])((?:[\w-]+\.)*(?:music\.163\.com|qq\.com))\/([^\s"'<>]+)/gi,
+	)
 
-		if (result?.[1]) {
-			return { id: result[1], source: 'netease' }
-		}
-	}
+	for (const [, host, path] of links) {
+		if (!host || !path) continue
 
-	// QQ Music
-	if (text.includes('.qq.com')) {
-		const result = /id=(\d+)/.exec(text)
+		const netease = host.toLowerCase().endsWith('music.163.com')
 
-		if (result?.[1]) {
-			return { id: result[1], source: 'qq' }
-		}
+		const playlist = netease
+			? /(?:^|\/)playlist(?:\/|\?|$)/i
+			: /(?:^|\/)(?:playlist|taoge|playsquare|songlist|playlist_detail)(?:\.html)?(?:\/|\?|$)/i
+
+		if (!playlist.test(path)) continue
+
+		const id =
+			/(?:^|\/)(?:playlist|taoge|playsquare|songlist)\/(\d+)(?![\w])/i.exec(
+				path,
+			)?.[1] ?? /[?&](?:id|disstid|playlistid)=(\d+)(?![\w])/i.exec(path)?.[1]
+
+		if (id) return { id, source: netease ? 'netease' : 'qq' }
 	}
 
 	return null

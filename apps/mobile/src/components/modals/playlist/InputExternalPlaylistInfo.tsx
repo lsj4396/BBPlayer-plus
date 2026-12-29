@@ -10,6 +10,7 @@ import { parseExternalPlaylistInfo } from '@/lib/utils/playlistUrlParser'
 
 const InputExternalPlaylistInfoModal = () => {
 	const [input, setInput] = useState('')
+	const [invalid, setInvalid] = useState(false)
 	const [source, setSource] = useState<'netease' | 'qq'>('netease')
 	const router = useRouter()
 	const close = useModalStore((state) => state.close)
@@ -19,6 +20,12 @@ const InputExternalPlaylistInfoModal = () => {
 		const parsed = parseExternalPlaylistInfo(input)
 		const finalId = parsed?.id ?? input.trim()
 		const finalSource = parsed?.source ?? source
+
+		if (!/^\d+$/.test(finalId)) {
+			setInvalid(true)
+
+			return
+		}
 
 		close('InputExternalPlaylistInfo')
 		useModalStore.getState().doAfterModalHostClosed(() => {
@@ -34,10 +41,13 @@ const InputExternalPlaylistInfoModal = () => {
 			<Dialog.Title>输入外部歌单信息</Dialog.Title>
 			<Dialog.Content>
 				<TextInput
+					testID='external-playlist-link'
+					error={invalid}
 					label='歌单 ID / 链接'
 					value={input}
 					onChangeText={(text) => {
 						setInput(text)
+						setInvalid(false)
 						const result = parseExternalPlaylistInfo(text)
 
 						if (result) {
@@ -47,6 +57,7 @@ const InputExternalPlaylistInfoModal = () => {
 					mode='outlined'
 					style={styles.input}
 				/>
+				{invalid && <Text>请输入数字 ID 或网易云、QQ 音乐的完整歌单链接</Text>}
 				<View style={styles.segmentedContainer}>
 					<Text style={styles.label}>来源：</Text>
 					<SegmentedControl

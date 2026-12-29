@@ -18,7 +18,7 @@ import { playlistService } from '@/lib/services/playlistService'
 import { isLikedPlaylist } from '@/lib/utils/likedPlaylist'
 import { listQueue } from '@/lib/utils/listQueue'
 import type { Track } from '@/types/core/media'
-import { addToQueue, getInternalPlayUri } from '@/utils/player'
+import { addToQueue, getInternalPlayUri, hasLocalAudio } from '@/utils/player'
 import toast from '@/utils/toast'
 
 let selectionId = 0
@@ -143,7 +143,7 @@ export async function runQuick(track: Track, action: QuickAction) {
 			return
 		}
 
-		if (track.source === 'local') return toast.show('已在本地')
+		if (hasLocalAudio(track)) return toast.show('已在本地')
 		const url = getInternalPlayUri(track)
 
 		if (!url) throw Error('没有可用的下载地址')
@@ -204,7 +204,7 @@ export default function QuickActions({
 	const state = id ? data?.[id] : undefined
 
 	const done =
-		completed || track?.source === 'local' || state === DownloadState.COMPLETED
+		completed || hasLocalAudio(track) || state === DownloadState.COMPLETED
 
 	const busy = isBusy(state) || working === id + 'download'
 	const error = state === DownloadState.FAILED || failed === id

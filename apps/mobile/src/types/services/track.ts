@@ -23,6 +23,7 @@ export interface CreateBilibiliTrackPayload extends CreateTrackPayloadBase {
 }
 
 interface CreateLocalTrackPayload extends CreateTrackPayloadBase {
+	uniqueKey?: string
 	source: 'local'
 	localMetadata: LocalMetadataPayload
 }
