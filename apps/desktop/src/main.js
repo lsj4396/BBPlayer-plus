@@ -34,6 +34,7 @@ import { shared } from './shared'
 import { skinStore } from './skins.mjs'
 import { libraryStore } from './store.mjs'
 import { tagAudio } from './tags'
+import { updater } from './updater.mjs'
 
 protocol.registerSchemesAsPrivileged([
 	{
@@ -242,7 +243,29 @@ function registerKeys(keys) {
 		throw error
 	}
 }
+const marker = join(defaultDir, 'seen-release.txt')
+const update = updater(
+	app.getVersion(),
+	join(defaultDir, 'updates'),
+	(url, options) => net.fetch(url, options),
+	(percent) => emit('updateProgress', percent),
+	async (file) => {
+		if (migrating || activeWrites) throw Error('正在写入数据，请稍后再安装')
+		if (await shell.openPath(file))
+			throw Error('无法启动安装程序，请检查系统权限')
+		app.quit()
+	},
+)
 const actions = {
+	needsNotes: () => {
+		try {
+			return readFileSync(marker, 'utf8') !== app.getVersion()
+		} catch {
+			return true
+		}
+	},
+	ackNotes: () => writeFileSync(marker, app.getVersion()),
+	update,
 	shortcuts: registerKeys,
 	mini(state) {
 		miniState = state

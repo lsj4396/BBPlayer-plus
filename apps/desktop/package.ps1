@@ -3,7 +3,8 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $version = '45.8.2'
 $out = Join-Path $PSScriptRoot 'out'
-$target = Join-Path $out 'BBPlayer-plus-win-x64'
+$stage = Join-Path $out ("stage-" + [guid]::NewGuid())
+$target = Join-Path $stage 'BBPlayer-plus-win-x64'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 if (!$Archive) {
     $name = "electron-v$version-win32-x64.zip"
@@ -23,6 +24,12 @@ Write-Output "$target\BBPlayer-plus.exe"
 
 $appVersion = (Get-Content -LiteralPath "$PSScriptRoot/package.json" -Raw | ConvertFrom-Json).version
 $zip = Join-Path $out "BBPlayer-plus-$appVersion-win-x64.zip"
-tar.exe -a -cf $zip -C $out BBPlayer-plus-win-x64
+tar.exe -a -cf $zip -C $stage BBPlayer-plus-win-x64
 if ($LASTEXITCODE) { throw 'ZIP packaging failed' }
 Write-Output $zip
+
+$compiler = @($env:ISCC, "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe", "$env:LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe") | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if (!$compiler) { throw 'Install Inno Setup 6 or set ISCC to the compiler executable' }
+& $compiler /Qp "/DAppVersion=$appVersion" "/DSourceRoot=$target" setup.iss
+if ($LASTEXITCODE) { throw 'EXE packaging failed' }
+Write-Output "$out/BBPlayer-plus-$appVersion-win-x64-setup.exe"

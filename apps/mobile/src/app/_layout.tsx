@@ -27,6 +27,7 @@ import {
 } from '@/components/navigation/NavigationRail'
 import NowPlayingBar from '@/components/NowPlayingBar'
 import AppProviders from '@/components/providers'
+import ReleaseDialog from '@/components/ReleaseDialog'
 import useCheckUpdate from '@/hooks/app/useCheckUpdate'
 import { useDataCollectionSync } from '@/hooks/app/useDataCollectionSync'
 import { useFastMigrations } from '@/hooks/app/useFastMigrations'
@@ -493,6 +494,7 @@ function RootLayout() {
 							<NavigationRailOverlay />
 						</SilentErrorBoundary>
 					)}
+					{migrationsSuccess && isReady && <ReleaseDialog />}
 					<Toaster closeButton />
 					<SilentErrorBoundary
 						name='overlay.player_queue'

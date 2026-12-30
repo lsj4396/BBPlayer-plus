@@ -7,7 +7,7 @@ pnpm install --frozen-lockfile
 pnpm desktop:win
 ```
 
-打包同时生成带版本号的 Windows x64 便携 ZIP。运行 `apps/desktop/out/BBPlayer-plus-win-x64/BBPlayer-plus.exe`，保留同目录的运行库和 resources。首次打包下载 Electron x64 并校验 SHA-256。离线打包可先执行 `pnpm desktop:build`，再执行 `powershell.exe -NoProfile -File apps/desktop/package.ps1 -Archive C:\path\electron-v45.8.2-win32-x64.zip`。
+请先安装 Inno Setup 6 或设置环境变量 ISCC 指向 ISCC.exe。打包在 apps/desktop/out 下同时生成带版本号的 Windows x64 便携 ZIP 与 setup.exe。便携版完整解压后运行 BBPlayer-plus.exe。首次打包下载 Electron x64 并校验 SHA-256。离线打包可先执行 `pnpm desktop:build`，再执行 `powershell.exe -NoProfile -File apps/desktop/package.ps1 -Archive C:\path\electron-v45.8.2-win32-x64.zip`。
 
 ## 使用
 
@@ -43,7 +43,7 @@ pnpm desktop:win
 
 ```powershell
 pnpm desktop:build
-node --test apps/desktop/regression.test.mjs apps/desktop/renderer.test.mjs apps/desktop/storage.test.mjs
+node --test apps/desktop/regression.test.mjs apps/desktop/renderer.test.mjs apps/desktop/storage.test.mjs apps/desktop/updater.test.mjs
 ```
 
 ## 当前差异

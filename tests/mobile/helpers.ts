@@ -4,9 +4,14 @@ import { expect } from 'e2e'
 export async function openHome(app: App, screen: Screen) {
 	await app.open()
 	const search = screen.getByTestId('search-bar')
+	const library = screen.getByTestId('library-tab-local')
 	const next = screen.getByTestId('onboarding-next-0-label')
 	const update = screen.getByTestId('update-app-title')
-	await expect(search.or(next).or(update).first()).toBeVisible({
+	const notes = screen.getByTestId('release-dismiss-label')
+
+	await expect(
+		search.or(library).or(next).or(update).or(notes).first(),
+	).toBeVisible({
 		timeout: 60_000,
 	})
 
@@ -21,6 +26,9 @@ export async function openHome(app: App, screen: Screen) {
 		await screen.getByTestId('onboarding-guest-label').tap()
 	}
 
+	if (await notes.isVisible()) await notes.tap()
+
+	if (await library.isVisible()) await selectTab(screen, 'tab-search')
 	await expect(search).toBeVisible()
 }
 

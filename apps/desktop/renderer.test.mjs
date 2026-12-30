@@ -2138,3 +2138,35 @@ test('智能歌单切换和自定义筛选不修改歌曲列表', async (t) => {
 	)
 	assert.equal(lists[0].items.length, 2)
 })
+
+test('首启弹窗确认、设置回看和更新步骤', async (t) => {
+	let seen = false
+
+	const handlers = {
+		needsNotes: () => !seen,
+		ackNotes: () => {
+			seen = true
+		},
+		update: (action) =>
+			action === 'check'
+				? { version: '3.0.0', size: 100, notes: '<img src=x>新功能' }
+				: null,
+	}
+
+	const { one, all, click, nav } = await start(t, { dark: true }, handlers)
+	assert.equal(one('dialog').open, true)
+	assert.match(one('#heading').textContent, /更新记录 · v/)
+	assert.ok(one('body').classList.contains('dark'))
+	await click('#modal .primary')
+	assert.equal(seen, true)
+	assert.equal((await start(t, {}, handlers)).one('dialog').open, false)
+	await nav('settings')
+	await click('#sections button:last-child')
+	await click('#releaseUpdate .primary')
+	assert.match(one('#releaseUpdate').textContent, /新功能/)
+	assert.equal(all('#releaseUpdate img').length, 0)
+	await click('#releaseUpdate .primary')
+	assert.match(one('#releaseUpdate').textContent, /退出并安装/)
+	await click('#releaseUpdate button:nth-child(2)')
+	assert.equal(one('dialog').open, true)
+})

@@ -49,8 +49,11 @@ jobs:
       - run: pnpm type-check
       - run: pnpm lint
       - run: pnpm desktop:build
-      - run: node --test apps/desktop/renderer.test.mjs apps/desktop/regression.test.mjs apps/desktop/storage.test.mjs
+      - run: node --test apps/desktop/renderer.test.mjs apps/desktop/regression.test.mjs apps/desktop/storage.test.mjs apps/desktop/updater.test.mjs
       - run: node --test (Get-ChildItem apps/mobile/src -Recurse -Filter '*.test.mjs').FullName
+      - name: 准备 Inno Setup 6
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) { choco install innosetup --version=6.4.3 -y --no-progress }
       - run: ./apps/desktop/package.ps1
       - run: pnpm --filter @bbplayer/mobile exec expo prebuild --platform android --no-install
       - run: node scripts/android-icons.mjs
@@ -79,11 +82,15 @@ jobs:
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
           New-Item -ItemType Directory release
+          $setup = "release/BBPlayer-plus-$version-win-x64-setup.exe"
+          Copy-Item "apps/desktop/out/BBPlayer-plus-$version-win-x64-setup.exe" $setup
           $zip = "release/BBPlayer-plus-$version-win-x64.zip"
           $apk = "release/BBPlayer-plus-$version-android-arm64-v8a.apk"
           Copy-Item "apps/desktop/out/BBPlayer-plus-$version-win-x64.zip" $zip
           Copy-Item apps/mobile/android/app/build/outputs/apk/release/app-release.apk $apk
-          ./scripts/verify-release.ps1 -Tag $env:GITHUB_REF_NAME -Zip $zip -Apk $apk | Set-Content release/SHA256SUMS
+          ./scripts/verify-release.ps1 -Tag $env:GITHUB_REF_NAME -Zip $zip -Apk $apk -Setup $setup | Set-Content release/SHA256SUMS
+          $notes = Get-Content apps/mobile/src/releaseNotes.json -Raw | ConvertFrom-Json
+          @($notes.common, "", "Windows", $notes.windows, "", "Android", $notes.android) | Set-Content release/notes.md
       - uses: actions/upload-artifact@v4
         if: steps.sign.outputs.signed == 'true'
         with:
@@ -104,4 +111,4 @@ jobs:
         run: sha256sum -c SHA256SUMS
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" release/*.exe release/*.zip release/*.apk release/SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file release/notes.md

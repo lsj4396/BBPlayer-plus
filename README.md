@@ -2,24 +2,25 @@
 
 **[下载最新版本](https://github.com/lsj4396/BBPlayer-plus/releases/latest) · [历史版本](https://github.com/lsj4396/BBPlayer-plus/releases) · [反馈问题](https://github.com/lsj4396/BBPlayer-plus/issues)**
 
-[Windows x64 2.13.0](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.13.0) · [Android ARM64 2.13.0](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.13.0) · [MIT](LICENSE)
+[Windows x64 2.14.0](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.14.0) · [Android ARM64 2.14.0](https://github.com/lsj4396/BBPlayer-plus/releases/tag/v2.14.0) · [MIT](LICENSE)
 
 **BBPlayer-plus** 是基于 [BBPlayer](https://github.com/bbplayer-app/BBPlayer) 二次开发的开源音乐播放器，支持 Windows 和 Android。你可以搜索歌曲和歌手，浏览 QQ 音乐、酷狗音乐和网易云音乐的排行榜与热门歌单，再从 B 站选择播放版本。两端都支持批量导入歌单、管理收藏和播放队列。
 
 [二次开发新增与改进](#二次开发新增与改进) · [平台能力与限制](#平台能力与限制) · [实际界面](#实际界面) · [开发和构建](#开发和构建)
 
-**双端 2.13.0** 新增失效音源修复、智能歌单、缓存管理和脱敏日志导出，修复分页重试问题。Windows 支持全局快捷键和可置顶的迷你播放器。
+**双端 2.14.0** 升级后首次启动可查看本版更新记录。Windows 新增安装版、应用内检查更新和安装包下载。
 
 ## 下载与更新
 
 | 使用环境 | 选择附件 | 安装方式 |
 | --- | --- | --- |
-| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 2.13.0 便携版](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.13.0/BBPlayer-plus-2.13.0-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-plus-win-x64\BBPlayer-plus.exe`。请保留同目录的运行库、授权文件和 resources。 |
-| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 2.13.0 APK](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.13.0/BBPlayer-plus-2.13.0-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
+| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 2.14.0 安装版](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.14.0/BBPlayer-plus-2.14.0-win-x64-setup.exe) | 从托盘退出旧版，运行安装程序，按提示安装到当前用户目录。 |
+| Windows 10 / 11，64 位 Intel 或 AMD | [Windows x64 2.14.0 便携版](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.14.0/BBPlayer-plus-2.14.0-win-x64.zip) | 将 ZIP **完整解压**至可写目录，运行 `BBPlayer-plus-win-x64\BBPlayer-plus.exe`。请保留同目录的运行库、授权文件和 resources。 |
+| Android 8.0 及以上，支持 arm64-v8a | [Android ARM64 2.14.0 APK](https://github.com/lsj4396/BBPlayer-plus/releases/download/v2.14.0/BBPlayer-plus-2.14.0-android-arm64-v8a.apk) | 下载 APK，确认来源及校验值，按系统提示允许当前文件管理器安装应用。安装完成后可收回该权限。 |
 
 应用界面显示为 BBPlayer，仓库和发行包使用 BBPlayer-plus。项目原名 My-BBPlayer。已发布的安装包和历史版本保留发布时的名称，下载后看到旧名称属于正常情况。
 
-Windows 包未做 Authenticode 签名。升级前在系统托盘退出旧版，备份歌单，再将新版解压到新目录。桌面版沿用原有的 BBPlayer Desktop 本机数据目录。Android 使用独立签名和包名 `com.lsj4396.mybbplayer`，可与原版或预览版共存。首次切换请先在旧应用中备份，再在新应用里恢复兼容的数据。后续升级使用同一签名的较新 APK 覆盖安装。请通过本仓库 Releases 更新。
+Windows 包未做 Authenticode 签名。从 2.14.0 起可在「设置 → 关于 → 检查更新」查看正式版日志，下载并校验后选择「退出并安装」。便携版使用此功能会转为安装版，保留原目录。继续使用便携版请退出旧版后手动解压新版 ZIP。桌面版沿用原有的 BBPlayer Desktop 本机数据目录。Android 使用独立签名和包名 `com.lsj4396.mybbplayer`，可与原版或预览版共存。首次切换请先在旧应用中备份，再在新应用里恢复兼容的数据。后续升级使用同一签名的较新 APK 覆盖安装。请通过本仓库 Releases 更新。
 
 ## 二次开发新增与改进
 
@@ -101,7 +102,7 @@ Android 在「我的 → 设置 → 通用 → 检查更新」查看正式版和
 
 Android 在播放页长按封面，确认后将图片保存到相册，队列弹窗可长按歌曲拖动排序或点右侧按钮移除。常规操作完成后不再弹出提示。
 
-Android 2.13.0 的底部导航和大屏侧栏均为「发现」「音乐库」「我的」三项。设置入口在「我的」右上角。「音乐库 → 歌单」顶部并排显示「我喜欢」和「新建歌单」，更多菜单保留导入、订阅和动态合并。点歌曲旁的爱心即可收藏，收藏的歌曲可在「我喜欢」中搜索、排序和播放。「发现」首页提供音乐和歌单搜索、精选榜单、热门歌单入口。「最近播放」固定在音乐库的播放列表上方，按最后播放时间列出最近 100 首不同歌曲。「我的 → 最近常听」按最近 14 天的累计播放时长排序。搜索结果可横向切换类型，翻页按钮固定在列表下方。发布版使用独立包名与签名，可与原版和预览版共存。
+Android 2.14.0 的底部导航和大屏侧栏均为「发现」「音乐库」「我的」三项。设置入口在「我的」右上角。「音乐库 → 歌单」顶部并排显示「我喜欢」和「新建歌单」，更多菜单保留导入、订阅和动态合并。点歌曲旁的爱心即可收藏，收藏的歌曲可在「我喜欢」中搜索、排序和播放。「发现」首页提供音乐和歌单搜索、精选榜单、热门歌单入口。「最近播放」固定在音乐库的播放列表上方，按最后播放时间列出最近 100 首不同歌曲。「我的 → 最近常听」按最近 14 天的累计播放时长排序。搜索结果可横向切换类型，翻页按钮固定在列表下方。发布版使用独立包名与签名，可与原版和预览版共存。
 
 **沿用原版 BBPlayer 的能力** 包括 Android 的 Orpheus 播放引擎、B 站账号、视频与分 P 搜索、收藏夹、稍后再看、播放历史、下载、歌词、主题、数据备份、歌单管理和外部歌单匹配。本分支在这些能力上增加了上述双端功能，并为 Windows 单独实现了桌面界面和播放流程。
 
@@ -152,7 +153,7 @@ pnpm desktop:win
 node --test apps/desktop/regression.test.mjs apps/desktop/renderer.test.mjs apps/desktop/storage.test.mjs
 ```
 
-桌面产物在 `apps/desktop/out`。打包会校验 Electron 运行时的 SHA-256，离线用法见[桌面端说明](apps/desktop/README.md)。
+打包需安装 Inno Setup 6。桌面产物在 `apps/desktop/out`。打包会校验 Electron 运行时的 SHA-256，离线用法见[桌面端说明](apps/desktop/README.md)。
 
 Android 构建需配置 JDK 21、Android SDK、平台 37、Build Tools、NDK 和 CMake。设置 `ANDROID_HOME`，将 JDK 工具加入 PATH。首次在独立开发环境中签名可执行以下命令。
 
@@ -164,7 +165,7 @@ pwsh -NoProfile -File scripts/android-release.ps1 -CreateKey
 
 ## 版本与反馈
 
-[更新日志](CHANGELOG.md)记录了 2.13.0 的改动及双端历史版本。[提交问题](https://github.com/lsj4396/BBPlayer-plus/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
+[更新日志](CHANGELOG.md)记录了 2.14.0 的改动及双端历史版本。[提交问题](https://github.com/lsj4396/BBPlayer-plus/issues)时请附应用版本、系统、来源和复现步骤，截图和日志应去除账号、Cookie、令牌及签名信息。
 
 ## 原项目与致谢
 

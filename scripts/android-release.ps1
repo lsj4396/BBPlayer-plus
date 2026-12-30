@@ -23,7 +23,7 @@ try {
     $env:NODE_ENV='production'
     $env:SENTRY_DISABLE_AUTO_UPLOAD='true'
     $env:APP_VARIANT='fork'
-    $env:VERSION_CODE='21300'
+    $env:VERSION_CODE='21400'
     $env:EXPO_NO_TELEMETRY='1'
     $env:ABI_FILTERS='arm64-v8a'
     if (!(Test-Path 'apps/mobile/android/gradlew.bat')) {

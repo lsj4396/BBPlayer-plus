@@ -12,6 +12,7 @@ import {
 	chartSources,
 	formatChartCount,
 } from '@/lib/utils/musicRank'
+import notes from '@/releaseNotes.json'
 
 import { parseAndMergeLyrics } from '../../../packages/splash/src/index'
 import { version as appVersion } from '../package.json'
@@ -3888,6 +3889,103 @@ async function trimCache(days = 0) {
 	save()
 	refreshButtons()
 }
+async function showNotes() {
+	if (dialog.open || $('upNext').open) return
+	$('dismiss').hidden = true
+	try {
+		await ask(
+			'更新记录 · v' + appVersion,
+			[notes.common, ...notes.windows.split('\n\n')]
+				.map((line) => '<p>' + esc(line) + '</p>')
+				.join(''),
+		)
+		await call('ackNotes')
+	} finally {
+		$('dismiss').hidden = false
+	}
+}
+
+const updateUI = {
+	status: '',
+	release: null,
+	action: 'check',
+	busy: false,
+	percent: 0,
+}
+function renderUpdate() {
+	const box = $('releaseUpdate')
+	if (!box) return
+	const { status, release, action, busy, percent } = updateUI
+	box.replaceChildren()
+	const labels = {
+		check: '检查更新',
+		download: '下载安装包',
+		install: '退出并安装',
+	}
+	const submit = button(labels[action], () => runUpdate(action), 'primary')
+	submit.disabled = busy
+	const bar = tools(box, submit, button('本版更新记录', showNotes))
+	if (!busy && action !== 'check')
+		bar.append(button('重新检查', () => runUpdate('check')))
+	const text = message(box, status)
+	text.setAttribute('role', 'status')
+	if (busy && action === 'download') {
+		const progress = document.createElement('progress')
+		progress.max = 100
+		progress.value = percent
+		text.append(' ', progress, ' ' + percent + '%')
+	}
+	if (release) {
+		const log = message(
+			box,
+			'v' +
+				release.version +
+				' · ' +
+				(release.size / 1048576).toFixed(1) +
+				' MB\n\n' +
+				release.notes,
+		)
+		log.style.cssText =
+			'white-space:pre-wrap;overflow-wrap:anywhere;max-height:36vh;overflow:auto'
+	}
+}
+async function runUpdate(action) {
+	if (updateUI.busy) return
+	if (action === 'check') updateUI.release = null
+	Object.assign(updateUI, {
+		action,
+		busy: true,
+		percent: 0,
+		status: {
+			check: '正在检查 GitHub 正式版…',
+			download: '正在下载并校验…',
+			install: '正在启动安装程序…',
+		}[action],
+	})
+	renderUpdate()
+	try {
+		const result = await call('update', action)
+		if (action === 'check') {
+			updateUI.release = result
+			updateUI.status = result
+				? '发现新版本，可查看下方更新日志。'
+				: '已是最新版本。'
+			if (result) updateUI.action = 'download'
+		} else if (action === 'download') {
+			updateUI.action = 'install'
+			updateUI.status =
+				'校验通过。安装时将退出播放器并保留个人数据。便携版将转为安装版，原文件保留。'
+		}
+	} catch (error) {
+		updateUI.status = String(error.message || error)
+			.split('Error: ')
+			.pop()
+		if (action === 'install') updateUI.action = 'download'
+	} finally {
+		updateUI.busy = false
+		renderUpdate()
+	}
+}
 function settings(tab = 0) {
 	page('', 'settings', tab, settings, tab)
 	const form = document.createElement('form')
@@ -4083,6 +4181,10 @@ function settings(tab = 0) {
 			group('BBPlayer · Windows ' + appVersion),
 			'基于 Roitium 的 BBPlayer 独立维护 · MIT License。关闭窗口后在托盘运行，右键托盘图标退出。',
 		)
+		const box = document.createElement('div')
+		box.id = 'releaseUpdate'
+		group('版本更新').append(box)
+		renderUpdate()
 		message(
 			group('搜索与播放'),
 			'QQ 音乐、网易云和酷狗仅提供歌曲信息。在线播放使用 B 站匹配结果。',
@@ -4101,6 +4203,10 @@ async function account() {
 	if (route?.render === browse) void browse(...route.args)
 }
 onEvent((name, data) => {
+	if (name === 'updateProgress') {
+		updateUI.percent = data
+		renderUpdate()
+	}
 	if (name === 'miniClosed') miniOpen = false
 	if (name === 'location') return renderDataLocation(data)
 	if (name === 'warning') toast(data)
@@ -4268,6 +4374,7 @@ async function init() {
 	}))
 		navigator.mediaSession.setActionHandler(action, fn)
 	applySound()
+	if (await call('needsNotes')) void showNotes()
 	void showChart()
 	void account()
 	if (db.downloads.length) void reconcileDownloads().catch(toast)
