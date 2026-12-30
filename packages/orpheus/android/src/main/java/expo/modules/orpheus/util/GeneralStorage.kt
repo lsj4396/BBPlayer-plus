@@ -24,6 +24,13 @@ object GeneralStorage {
     val equalizerConfigLock = Any()
 
     private var kv: MMKV? = null
+
+    fun repairedSource(uri: String): String? = kv?.decodeString("repaired:$uri")
+
+    fun replaceSource(uri: String, bvid: String) {
+        require(bvid.matches(Regex("BV[A-Za-z0-9]{10}")))
+        check(kv?.encode("repaired:$uri", bvid) == true)
+    }
     private val json = Json { ignoreUnknownKeys = true }
     private var lastSavedQueueSnapshot: List<String>? = null
     private const val KEY_RESTORE_POSITION_ENABLED = "config_restore_position_enabled"

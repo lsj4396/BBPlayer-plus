@@ -1,6 +1,6 @@
 {
 	"name": "@bbplayer/mobile",
-	"version": "2.12.6",
+	"version": "2.13.0",
 	"private": true,
 	"main": "index.js",
 	"scripts": {

@@ -1365,6 +1365,36 @@ test('标题栏不显示图标，窗口按钮配色随播放页和主题切换',
 
 const catalogFixture = () => [{ id: '42', title: '分页测试' }]
 
+test('榜单重复分页清除内存和持久缓存，重试获取新结果', async (t) => {
+	let attempts = 0
+
+	const { click, all, w } = await start(
+		t,
+		{},
+		{
+			charts: catalogFixture,
+			chartTracks: (_source, _id, page) => {
+				if (page === 1) return { items: [outside(1)], total: 2, more: true }
+				attempts++
+
+				return {
+					items: [outside(attempts === 1 ? 1 : 2)],
+					total: 2,
+					more: attempts === 1,
+				}
+			},
+		},
+	)
+
+	await tick()
+	await click('.rank-grid button')
+	assert.equal(attempts, 1)
+	assert.equal(w.localStorage.getItem('ranking:qq:42:2'), null)
+	await click(all('.song-pages button').find((b) => b.textContent === '重试'))
+	assert.equal(attempts, 2)
+	assert.equal(all('.platform-song').length, 2)
+})
+
 const selectionTracks = (_s, _id, n) => ({
 	items:
 		n === 1
@@ -1989,4 +2019,122 @@ test('订阅同步跨页去重，第二页失败不提交第一页', async (t) =
 	fail = false
 	await click('.sync-bili')
 	assert.deepEqual(titles(), ['1', '2'])
+})
+
+for (const score of [0, 100]) {
+	test('失效换源保留原歌名、收藏与歌单位置，候选分数 ' + score, async (t) => {
+		const tracks = rows(3)
+
+		const lists = [
+			{ name: '我喜欢', items: tracks },
+			{ name: '歌单', items: [tracks[2], tracks[1]] },
+		]
+
+		const before = structuredClone(lists)
+
+		const { click, nav, all, one, submit, audio, calls } = await start(
+			t,
+			{ lists },
+			{
+				open: (track) => {
+					if (track.bvid === song(2).bvid) throw Error('B 站错误 -404')
+
+					return { track, src: 'bbmedia://audio/alternative' }
+				},
+				chartMatches: () => [
+					{
+						score,
+						track: { ...song(4), videoTitle: '测试视频' },
+						author: '作者',
+					},
+				],
+			},
+		)
+
+		await nav('liked')
+		await click(all('.row .grow')[1])
+
+		if (!score) {
+			assert.equal(one('dialog').open, true)
+			assert.equal(audio.src, '')
+			await submit({ index: '0' })
+		}
+
+		assert.equal(audio.src, 'bbmedia://audio/alternative')
+		assert.equal(one('#mini b').textContent, '曲目2')
+		assert.deepEqual(lists, before)
+		await click(all('.row .grow')[1])
+		assert.equal(calls.filter((c) => c[0] === 'chartMatches').length, 1)
+	})
+}
+
+test('请求超时不触发音源替换', async (t) => {
+	const { click, nav, calls } = await start(
+		t,
+		{ lists: [{ name: '我喜欢', items: rows(1) }] },
+		{
+			open: () => {
+				throw Error('请求超时')
+			},
+		},
+	)
+
+	await nav('liked')
+	await click('.row .grow')
+	assert.ok(!calls.some((c) => c[0] === 'chartMatches'))
+})
+
+test('超限清理跳过用户保护的离线文件', async (t) => {
+	const tracks = rows(2)
+
+	const { nav, click, all, submit, calls } = await start(
+		t,
+		{ downloads: tracks, pinned: [tracks[0].bvid + ':1'] },
+		{
+			cacheUsage: () => ({
+				images: 0,
+				files: tracks.map(() => ({ size: 1048576, date: 1 })),
+			}),
+		},
+	)
+
+	await nav('settings')
+	await click(all('button').find((b) => b.textContent === '缓存管理中心'))
+	await submit({ limit: '1', age: '0' })
+	assert.deepEqual(
+		calls.filter((c) => c[0] === 'remove').map((c) => c[1].bvid),
+		[tracks[1].bvid],
+	)
+})
+
+test('智能歌单切换和自定义筛选不修改歌曲列表', async (t) => {
+	const tracks = [{ ...song(1), addedAt: Date.now() }, song(2)]
+	const lists = [{ name: '我喜欢', items: tracks }]
+
+	const { nav, click, all, submit } = await start(t, {
+		lists,
+		history: [{ t: song(1), date: Date.now(), seconds: 10 }],
+	})
+
+	const tab = (name) => all('button').find((b) => b.textContent === name)
+	await nav('local')
+	await click(tab('智能歌单'))
+	assert.deepEqual(
+		all('.row b').map((el) => el.textContent),
+		['曲目1'],
+	)
+	await click(tab('从未播放'))
+	assert.deepEqual(
+		all('.row b').map((el) => el.textContent),
+		['曲目2'],
+	)
+	await click(tab('最近常听'))
+	assert.equal(all('.row').length, 0)
+	await click(tab('筛选'))
+	await submit({ days: '3', minimum: '1', query: '作者' })
+	assert.deepEqual(
+		all('.row b').map((el) => el.textContent),
+		['曲目1'],
+	)
+	assert.equal(lists[0].items.length, 2)
 })

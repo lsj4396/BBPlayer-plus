@@ -143,6 +143,7 @@ export interface ReloadAudioQualityResult {
 }
 
 export interface AndroidPlaybackErrorEvent {
+	failedId?: string
 	platform: 'android'
 	errorCode: number
 	errorCodeName: string | null
@@ -740,6 +741,8 @@ declare class NativeOrpheusModule extends NativeModule<OrpheusEvents> {
 	/** 移除所有下载任务以及全部本地缓存封面。 */
 	removeAllDownloads(): Promise<void>
 	/** 清空 Media3 在线播放 LRU 缓存。其他缓存由 `@bbplayer/native` 负责清理。 */
+	configurePlaybackCache(mb: number, days: number): Promise<void>
+	repairSource(id: string, bvid: string): Promise<boolean>
 	clearPlaybackCache(): Promise<void>
 	/** 返回 Media3 在线播放 LRU 缓存的命中、淘汰等运行统计（仅 Android）。 */
 	getPlaybackCacheStats(): Promise<PlaybackCacheStats>

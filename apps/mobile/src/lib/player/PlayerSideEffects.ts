@@ -8,10 +8,13 @@ import { fetch as NetInfoFetch } from '@react-native-community/netinfo'
 import { lyricsQueryKeys } from '@/hooks/queries/lyrics/keys'
 import { queryClient } from '@/lib/config/queryClient'
 import { getLyricService } from '@/lib/services/getLyricService'
+import { unavailable } from '@/lib/utils/libraryTools'
 import log, { reportErrorToSentry } from '@/utils/log'
 import { isActuallyOffline } from '@/utils/network'
 import { finalizeAndRecordCurrentTrack } from '@/utils/player'
 import toast from '@/utils/toast'
+
+import { repairSource } from './repairSource'
 
 const logger = log.extend('Manager.PlayerSideEffects')
 
@@ -287,6 +290,20 @@ class PlayerSideEffects {
 				'error.root_cause_message':
 					event.platform === 'android' ? event.rootCauseMessage : undefined,
 			})
+
+			if (
+				event.platform === 'android' &&
+				event.failedId &&
+				unavailable(event.rootCauseMessage || event.message || '')
+			) {
+				try {
+					if (await repairSource(event.failedId)) return
+				} catch {
+					toast.error('原视频已失效，查找替代版本失败，请检查网络后重试')
+
+					return
+				}
+			}
 
 			const sentryError = this.toSentryError(event)
 

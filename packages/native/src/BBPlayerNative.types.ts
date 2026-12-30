@@ -29,6 +29,8 @@ export interface StorageUsage {
 	musicCacheMaxBytes: number
 	/** 下载：离线音乐与已下载封面。 */
 	downloadBytes: number
+	coverBytes: number
+	lyricBytes: number
 	/** 其他应用数据：数据库、设置、歌词等持久化文件。 */
 	otherBytes: number
 	/** 应用包大小：基础安装包与全部 split APK 之和。 */

@@ -6,12 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { MAX_WIDTH, useResponsiveLayout } from '@/hooks/ui/useResponsiveLayout'
 import { useTracedInfiniteQuery } from '@/hooks/utils/useTracedQuery'
+import { queryClient } from '@/lib/config/queryClient'
 import {
 	loadChartTracks,
 	loadPlaylist,
 	imageUrl,
 	type Provider,
 	type Collection,
+	type CatalogPage,
 } from '@/lib/services/musicCatalog.mjs'
 
 import {
@@ -159,6 +161,7 @@ function CollectionDetail({
 		refetch,
 		isError,
 		isFetchNextPageError,
+		error,
 	} = useTracedInfiniteQuery({
 		queryKey: ['discovery', 'detail', kind, source, id],
 		span: { name: 'music.collection' },
@@ -168,7 +171,26 @@ function CollectionDetail({
 		queryFn: async ({ pageParam, signal }) => {
 			const load = kind === 'chart' ? loadChartTracks : loadPlaylist
 
-			return load(transport(signal), source, id, pageParam)
+			const result = await load(transport(signal), source, id, pageParam)
+
+			const cached = queryClient.getQueryData<{ pages: CatalogPage[] }>([
+				'discovery',
+				'detail',
+				kind,
+				source,
+				id,
+			])
+
+			const prev = cached?.pages[pageParam - 2]
+
+			if (
+				prev?.items.length &&
+				prev.items.length === result.items.length &&
+				prev.items.every((t, i) => result.items[i].key === t.key)
+			)
+				throw Error('平台重复返回上一页')
+
+			return result
 		},
 		getNextPageParam: (last, pages) => {
 			if (!last.more || !last.items.length) return undefined
@@ -310,6 +332,7 @@ function CollectionDetail({
 								? ' · 已载入 ' + songs.length + '/' + total
 								: ''}
 					</Text>
+					{isError && <Text>{error?.message || '加载失败'}</Text>}
 					{isError && (
 						<Button
 							compact

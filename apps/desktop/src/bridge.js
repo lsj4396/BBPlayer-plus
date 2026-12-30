@@ -1,6 +1,8 @@
 import { session } from 'electron'
 import { ResultAsync } from 'neverthrow'
 
+import { retryRead } from '@/lib/utils/libraryTools'
+
 // 只在主进程操作 B 站登录会话，移动端的接口与签名逻辑沿用原实现。
 export const biliSession = () => session.fromPartition('persist:bilibili')
 export const BILIBILI_WEB_USER_AGENT =
@@ -21,6 +23,20 @@ export default {
 	extend: () => ({ info: noop, debug: noop, warning: noop, error: noop }),
 }
 export function fetch(url, options = {}) {
+	if ((options.method || 'GET') === 'GET')
+		return retryRead(
+			(signal) => {
+				// 读到响应头后仍为响应体保留超时和外部取消。
+				const signals = [signal, AbortSignal.timeout(22000)]
+				if (options.signal) signals.push(options.signal)
+				return globalThis.fetch(url, {
+					...options,
+					signal: AbortSignal.any(signals),
+				})
+			},
+			options.signal,
+			10000,
+		)
 	const limit = AbortSignal.timeout(22000)
 	return globalThis.fetch(url, {
 		...options,

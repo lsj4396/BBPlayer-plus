@@ -26,7 +26,28 @@ import {
 import { applySkin, themeSettings } from './themes'
 
 const $ = (id) => document.getElementById(id)
-const { call, onEvent } = window.player
+import {
+	diagnosticKind,
+	smartNames,
+	smartTracks,
+	trusted,
+	unavailable,
+} from '@/lib/utils/libraryTools'
+const { onEvent } = window.player
+const log = []
+async function call(name, ...args) {
+	try {
+		return await window.player.call(name, ...args)
+	} catch (error) {
+		log.push({
+			time: new Date().toISOString(),
+			action: name,
+			kind: diagnosticKind(String(error)),
+		})
+		if (log.length > 200) log.shift()
+		throw error
+	}
+}
 const dialog = document.querySelector('dialog')
 const esc = (s) =>
 	String(s ?? '')
@@ -149,6 +170,11 @@ const sources = {
 }
 let db = {
 	version: 1,
+	repairs: {},
+	smartFilter: { days: 30, minimum: 2, query: '' },
+	pinned: [],
+	cacheLimit: 0,
+	shortcuts: ['', '', ''],
 	lists: [{ name: '我喜欢', items: [] }],
 	history: [],
 	lyrics: {},
@@ -216,6 +242,7 @@ const sections = {
 		'M4 4h16q1 0 1 1v11q0 1-1 1H4q-1 0-1-1V5q0-1 1-1M8 21h8m-4-4v4M12 7v6m-3-3 3 3 3-3',
 		[
 			['已缓存', downloads],
+			['智能歌单', () => smartPage()],
 			['历史播放', () => historyPage()],
 		],
 	],
@@ -556,7 +583,6 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 		busy = false,
 		failed = false,
 		stale = false,
-		period,
 		query = '',
 		visible = []
 	const play = button(
@@ -815,7 +841,7 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 				: knownTotal && knownTotal + ' 首',
 			count > 1 && '第 ' + currentPage + ' 页',
 			failed
-				? '加载失败，请重试'
+				? failed + '，请重试'
 				: busy
 					? '正在加载…'
 					: !query && local && !chunk?.more && total > songs.length
@@ -846,12 +872,41 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 					return snapshot.data
 				})
 			: call('popularTracks', source, item.id, page)
-		pages.set(page, request)
+		const checked = request.then(async (result) => {
+			const previous = await pages.get(page - 1)
+			const first = page > 1 ? await pages.get(1) : null
+			if (first?.date && result.date && first.date !== result.date) {
+				invalidatePage(page)
+				throw Error('榜期已变化')
+			}
+			if (
+				previous?.items.length &&
+				result.items.length === previous.items.length &&
+				result.items.every((song, i) => song.key === previous.items[i].key)
+			) {
+				invalidatePage(page)
+				throw Error('平台重复返回上一页')
+			}
+			return result
+		})
+		pages.set(page, checked)
 		try {
-			return await request
+			return await checked
 		} catch (error) {
 			pages.delete(page)
 			throw error
+		}
+	}
+	function invalidatePage(page) {
+		pages.delete(page)
+		if (chart) {
+			try {
+				localStorage.removeItem(
+					'ranking:' + source + ':' + item.id + ':' + page,
+				)
+			} catch {
+				/* 存储不可用时仍允许重新请求 */
+			}
 		}
 	}
 	function nextRequest() {
@@ -873,26 +928,20 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 				render()
 				const result = await readPage(number)
 				if (id !== viewId) return
-				if (period && result.date && period !== result.date) {
-					pages.delete(number)
-					throw Error('榜期已变化')
-				}
-				period ||= result.date
+
 				total = result.total || total
-				// 部分接口越界后仍返回上一批歌曲，避免搜索无限读取。
-				const previous = chunks.get(number - 1)?.items
-				if (
-					result.more &&
-					previous &&
-					result.items.length === previous.length &&
-					result.items.every((song, i) => song.key === previous[i].key)
-				) {
-					throw Error('平台重复返回上一页')
-				}
 				chunks.set(number, result)
 			}
-		} catch {
-			failed = true
+		} catch (error) {
+			failed = /重复返回|榜期|超时|网络|请求失败/.test(error.message)
+				? error.message
+				: '加载失败'
+			log.push({
+				time: new Date().toISOString(),
+				action: 'page',
+				kind: diagnosticKind(failed),
+			})
+			if (log.length > 200) log.shift()
 		} finally {
 			busy = false
 		}
@@ -903,7 +952,10 @@ async function platformPlaylist(source, item, origin, refresh = false) {
 async function create(items = [], name = '') {
 	const data = await ask('新建歌单', input('歌单名称', 'name', name))
 	if (!data?.name.trim()) return
-	const list = { name: data.name.trim(), items: unique(items) }
+	const list = {
+		name: data.name.trim(),
+		items: unique(items).map((t) => ({ ...t, addedAt: Date.now() })),
+	}
 	db.lists.push(list)
 	save()
 	listPage(list)
@@ -930,9 +982,10 @@ function addItems(list, items) {
 	for (const item of items) {
 		if (seen.has(id(item))) continue
 		seen.add(id(item))
-		additions.push(
-			liked && item.externalSong ? importedTrack(item.externalSong) : item,
-		)
+		additions.push({
+			...(liked && item.externalSong ? importedTrack(item.externalSong) : item),
+			addedAt: Date.now(),
+		})
 	}
 	if (liked) list.items.unshift(...additions)
 	else list.items.push(...additions)
@@ -1177,13 +1230,18 @@ async function cacheTrack(t, id) {
 	states.set(id, 'pending')
 	refreshButtons()
 	try {
-		await call('download', t, db.quality)
+		await call('download', t, db.quality, db.repairs[favoriteKey(t)])
 		db.downloads = unique([...db.downloads, t])
 		states.delete(id)
 		save()
 		if (visits[cursor]?.render === downloads) void downloads()
-		toast('已下载到本地音乐')
-		return true
+		if (db.cacheLimit) await trimCache()
+		toast(
+			db.downloads.some((item) => key(item) === id)
+				? '已下载到本地音乐'
+				: '已超出缓存上限，未保留该歌曲',
+		)
+		return db.downloads.some((item) => key(item) === id)
 	} catch (err) {
 		states.set(id, 'failed')
 		toast(err)
@@ -1291,6 +1349,67 @@ function selectionBar({
 		enqueue.disabled = !selected.size
 	}
 	return { batch, update }
+}
+function smartPage(mode = 0) {
+	page('', 'local', 1, smartPage, mode)
+	const bar = tools(view)
+	const { days, minimum, query } = db.smartFilter
+	smartNames.forEach((name, i) =>
+		bar.append(button(name, () => smartPage(i), i === mode ? 'primary' : '')),
+	)
+	bar.append(
+		button('筛选', async () => {
+			const answer = await ask(
+				'智能歌单筛选',
+				input('歌名或歌手', 'query', query) +
+					input('时间范围（天）', 'days', days, 'number') +
+					input('最近常听至少几次', 'minimum', minimum, 'number'),
+			)
+			if (!answer) return
+			if (
+				![+answer.days, +answer.minimum].every(
+					(n) => Number.isInteger(n) && n > 0 && n <= 36500,
+				)
+			)
+				return toast('请输入 1 到 36500 之间的整数')
+			db.smartFilter = {
+				days: +answer.days,
+				minimum: +answer.minimum,
+				query: answer.query.trim(),
+			}
+			save()
+			smartPage(mode)
+		}),
+	)
+	const library = db.lists.flatMap((list) =>
+		list.items.map((t) => ({
+			track: t,
+			id: favoriteKey(t),
+			added: t.addedAt || 0,
+			text: t.title + ' ' + t.artist,
+		})),
+	)
+	const history = db.history.map((r) => ({
+		id: favoriteKey(r.t),
+		date: r.date,
+	}))
+	const rows = smartTracks(library, history, mode, days, minimum, query)
+	message(
+		view,
+		[
+			[
+				'近 ' + days + ' 天添加（旧库无日期的歌曲除外）',
+				'没有播放记录',
+				'近 ' + days + ' 天播放至少 ' + minimum + ' 次',
+				'超过 ' + days + ' 天未听',
+			][mode],
+			query,
+			rows.length + ' 首',
+		]
+			.filter(Boolean)
+			.join(' · '),
+	)
+	showRows(rows.map((r) => r.track))
 }
 function showRows(items, options = {}) {
 	const { list, offline } = options
@@ -1478,7 +1597,10 @@ async function trackMenu(t, i, items, { list, offline }) {
 		options.edit = '修改曲目信息'
 		options.delete = '从歌单移除'
 	}
-	if (offline) options.erase = '删除本机缓存'
+	if (offline) {
+		options.pin = db.pinned.includes(key(t)) ? '取消离线保护' : '保护离线内容'
+		if (!db.pinned.includes(key(t))) options.erase = '删除本机缓存'
+	}
 	const r = await ask(
 		t.title,
 		'<p>' +
@@ -1507,6 +1629,12 @@ async function trackMenu(t, i, items, { list, offline }) {
 			await call('like', t.bvid, r.action === 'like')
 			if (current?.bvid === t.bvid) void setupLike(current, $('thumb'))
 			return toast('已更新')
+		case 'pin':
+			db.pinned = db.pinned.includes(key(t))
+				? db.pinned.filter((k) => k !== key(t))
+				: [...db.pinned, key(t)]
+			save()
+			return toast(db.pinned.includes(key(t)) ? '已保护离线内容' : '已取消保护')
 		case 'erase':
 			await call('remove', t)
 			db.downloads = db.downloads.filter((row) => key(row) !== key(t))
@@ -1734,6 +1862,15 @@ async function cachedChart(key, load, refresh = false) {
 		} catch {
 			old = null
 		}
+		const rows = Array.isArray(old?.data) ? old.data : old?.data?.items
+		if (
+			!Array.isArray(rows) ||
+			!rows.length ||
+			!Number.isFinite(old?.time) ||
+			old.time > Date.now() ||
+			Date.now() - old.time > 7 * 86400000
+		)
+			old = null
 		if (old && !refresh && Date.now() - old.time < 900000) return old
 		try {
 			const data = await load()
@@ -2242,7 +2379,7 @@ function historyPage(ranking = false, recent = false) {
 	const bar = page(
 		ranking ? '播放排行' : recent ? '最近播放' : '',
 		recent ? 'recent' : 'local',
-		1,
+		2,
 		historyPage,
 		ranking,
 		recent,
@@ -2359,7 +2496,10 @@ function review() {
 			appendSongs(db.lists[0], items)
 			return listPage(db.lists[0])
 		}
-		const list = { name: s.playlist.title, items }
+		const list = {
+			name: s.playlist.title,
+			items: items.map((t) => ({ ...t, addedAt: Date.now() })),
+		}
 		db.lists.push(list)
 		save()
 		listPage(list)
@@ -2831,7 +2971,7 @@ function playSet(items, i = 0) {
 	return play(index, false, true, queue, 1, true).catch(toast)
 }
 function setAudioSource(t, res, position) {
-	if (res.track)
+	if (res.track && res.track.bvid === t.bvid)
 		Object.assign(t, {
 			cid: res.track.cid,
 			duration: res.track.duration ?? t.duration,
@@ -2867,7 +3007,7 @@ async function chooseQuality() {
 		id === requestId && current === t && db.quality === answer.quality
 	$('quality').disabled = true
 	try {
-		const res = await call('open', t, answer.quality)
+		const res = await call('open', playbackSource(t), answer.quality)
 		if (!active()) return
 		if (res.quality && qualityLabel(res.quality) === actualQuality)
 			return toast('当前音源仍为' + actualQuality)
@@ -2881,6 +3021,60 @@ async function chooseQuality() {
 	} finally {
 		$('quality').disabled = false
 	}
+}
+function playbackSource(t) {
+	if (db.downloads.some((item) => key(item) === key(t))) return t
+	const replacement = db.repairs[favoriteKey(t)]
+	return replacement ? { ...t, bvid: replacement, cid: undefined, part: 1 } : t
+}
+async function openTrack(t, active) {
+	const source = playbackSource(t)
+	try {
+		return await call('open', source, db.quality)
+	} catch (error) {
+		if (!active() || !unavailable(String(error))) throw error
+	}
+	const song = {
+		title: t.title,
+		artists: t.externalSong?.artists || [t.artist || ''],
+		duration: t.duration * 1000,
+	}
+	const choices = (await call('chartMatches', song)).filter(
+		(c) => c.track.bvid !== source.bvid && c.track.bvid !== t.bvid,
+	)
+	if (!active()) return
+	if (!choices.length) throw Error('原视频已失效，未找到替代版本')
+	const good = choices.filter((c) =>
+		trusted(c.score, c.track.duration, t.duration),
+	)
+	let choice = good.length === 1 ? good[0] : null
+	if (!choice) {
+		const answer = await ask(
+			'原视频失效，请选择替代音源',
+			select(
+				esc(t.title),
+				'index',
+				choices.map(
+					(c) =>
+						time(c.track.duration) +
+						' · ' +
+						c.track.videoTitle +
+						' · ' +
+						c.author,
+				),
+				0,
+			),
+		)
+		if (!answer || !active()) throw Error('已取消换源')
+		choice = choices[answer.index]
+	}
+	const response = await call('open', choice.track, db.quality)
+	if (active()) {
+		db.repairs[favoriteKey(t)] = choice.track.bvid
+		save()
+		toast('已切换到可用版本，原曲信息已保留')
+	}
+	return response
 }
 async function play(
 	i,
@@ -2967,7 +3161,11 @@ async function play(
 	void panel(pane)
 	let res
 	try {
-		res = await call('open', t, db.quality)
+		res = await openTrack(
+			t,
+			() => requestId === id && current === t && selection === selectionId,
+		)
+		if (!res) return
 	} catch (error) {
 		if (requestId === id) {
 			playWhenReady = false
@@ -3042,6 +3240,7 @@ async function toggle() {
 	} else pausePlayback()
 }
 function paintPlayback(playing) {
+	if (miniOpen) void call('miniState', { ...miniInfo(), playing })
 	document.body.classList.toggle('playing', playing)
 	$('play').title = playing ? '暂停' : '播放'
 	$('play').setAttribute('aria-label', $('play').title)
@@ -3287,7 +3486,7 @@ async function lyricPane(t, box, list, busy, id) {
 			}
 			if (!active()) return
 			if (result) {
-				db.lyrics[k] = result.data
+				db.lyrics[k] = { ...result.data, cachedAt: Date.now() }
 				save()
 			}
 		}
@@ -3462,6 +3661,7 @@ async function restoreData(text) {
 	if (!text) return
 	const data = JSON.parse(text.replace(/^\uFEFF/, ''))
 	if (validList(data) && data.version === undefined) {
+		data.items = data.items.map((t) => ({ ...t, addedAt: Date.now() }))
 		db.lists.push(data)
 		save()
 		return listPage(data)
@@ -3532,6 +3732,13 @@ async function share(list) {
 		const remoteList = await cloud('pull', id)
 		if (!validList(remoteList)) throw Error('云端歌单格式错误，未更改本地歌单')
 		const local = db.lists.find((l) => l.shareId === id)
+		const dates = new Map(
+			local?.items.map((t) => [favoriteKey(t), t.addedAt || 0]),
+		)
+		remoteList.items = remoteList.items.map((t) => ({
+			...t,
+			addedAt: dates.get(favoriteKey(t)) ?? Date.now(),
+		}))
 		if (local) {
 			if (!(await ask('用云端版本替换本地歌单？', esc(remoteList.name)))) return
 			Object.assign(local, remoteList)
@@ -3615,6 +3822,72 @@ async function moveData(reset) {
 	}
 }
 let sleepEnd = 0
+let miniOpen = false
+const miniInfo = () => ({
+	title: current
+		? [current.title, current.artist].filter(Boolean).join(' · ')
+		: 'BBPlayer',
+	playing: playWhenReady || !audio.paused,
+})
+async function manageCache() {
+	const { files, images } = await call('cacheUsage', db.downloads)
+	const mb = (n) => (n / 1048576).toFixed(2) + ' MB'
+	const lyrics = new Blob([JSON.stringify(db.lyrics)]).size
+	const result = await ask(
+		'缓存管理中心',
+		'<p>音频 ' +
+			mb(files.reduce((n, f) => n + f.size, 0)) +
+			' · 歌词 ' +
+			mb(lyrics) +
+			' · 封面等网页缓存 ' +
+			mb(images) +
+			'</p><p>在已缓存歌曲菜单中保护离线内容。清理会跳过受保护和正在播放的音频，保留手动歌词。</p>' +
+			input(
+				'音频上限 MB（0 不限制，超限先清旧文件）',
+				'limit',
+				db.cacheLimit,
+				'number',
+			) +
+			input('清理多少天前的音频和自动歌词（0 不按时间）', 'age', 0, 'number') +
+			select('封面等网页缓存', 'images', ['保留', '清空'], 0),
+	)
+	if (!result) return
+	const limit = Number(result.limit),
+		days = Number(result.age)
+	if (![limit, days].every((n) => Number.isSafeInteger(n) && n >= 0))
+		return toast('请输入非负整数')
+	db.cacheLimit = limit
+	save()
+	if (result.images === '1') await call('clearImages')
+	await trimCache(days)
+	toast('缓存设置已应用')
+}
+async function trimCache(days = 0) {
+	const items = [...db.downloads]
+	const { files } = await call('cacheUsage', items)
+	let total = files.reduce((n, f) => n + f.size, 0)
+	const before = Date.now() - days * 86400000
+	for (const { t, size, date } of files
+		.map((f, i) => ({ ...f, t: items[i] }))
+		.sort((x, y) => x.date - y.date)) {
+		if (db.pinned.includes(key(t)) || (current && key(t) === key(current)))
+			continue
+		if (
+			(days && date < before) ||
+			(db.cacheLimit && total > db.cacheLimit * 1048576)
+		) {
+			await call('remove', t)
+			db.downloads = db.downloads.filter((row) => key(row) !== key(t))
+			total -= size
+			save()
+		}
+	}
+	if (days)
+		for (const [id, data] of Object.entries(db.lyrics))
+			if (data.cachedAt && data.cachedAt < before) delete db.lyrics[id]
+	save()
+	refreshButtons()
+}
 function settings(tab = 0) {
 	page('', 'settings', tab, settings, tab)
 	const form = document.createElement('form')
@@ -3659,6 +3932,32 @@ function settings(tab = 0) {
 			applySound()
 			save()
 		}
+		tools(
+			group('桌面控制与维护'),
+			button('迷你播放器', async () => {
+				await call('mini', miniInfo())
+				miniOpen = true
+			}),
+			button('全局快捷键', async () => {
+				const result = await ask(
+					'全局快捷键',
+					'<p>例如 Ctrl+Alt+P，留空关闭。系统媒体键跟随当前播放会话。</p>' +
+						['上一首', '播放 / 暂停', '下一首']
+							.map((name, i) => input(name, 'k' + i, db.shortcuts[i]))
+							.join(''),
+				)
+				if (!result) return
+				const keys = [result.k0, result.k1, result.k2].map((k) => k.trim())
+				await call('shortcuts', keys)
+				db.shortcuts = keys
+				save()
+				toast('已应用快捷键')
+			}),
+			button('缓存管理中心', manageCache),
+			button('导出脱敏日志', async () => {
+				if (await call('diagnostics', log)) toast('已导出诊断记录')
+			}),
+		)
 		const timer = group('定时暂停')
 		timer.insertAdjacentHTML(
 			'beforeend',
@@ -3802,6 +4101,7 @@ async function account() {
 	if (route?.render === browse) void browse(...route.args)
 }
 onEvent((name, data) => {
+	if (name === 'miniClosed') miniOpen = false
 	if (name === 'location') return renderDataLocation(data)
 	if (name === 'warning') toast(data)
 	if (name === 'key') return [() => step(-1), toggle, () => step(1)][data]()
@@ -3821,6 +4121,8 @@ async function init() {
 	}
 	document.body.classList.toggle('dark', db.dark)
 	buildNav()
+	if (db.shortcuts.some(Boolean))
+		void call('shortcuts', db.shortcuts).catch(toast)
 	if (db.skinId) {
 		try {
 			applySkin(await call('loadSkin', db.skinId))

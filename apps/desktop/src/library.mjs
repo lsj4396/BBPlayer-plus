@@ -71,6 +71,24 @@ export function validList(list) {
 export function validLibrary(db) {
 	return (
 		db?.version === 1 &&
+		(db.repairs === undefined ||
+			(record(db.repairs) &&
+				Object.values(db.repairs).every(
+					(v) => text(v) && /^BV[a-zA-Z0-9]{10}$/.test(v),
+				))) &&
+		(db.shortcuts === undefined ||
+			(Array.isArray(db.shortcuts) &&
+				db.shortcuts.length === 3 &&
+				db.shortcuts.every(text))) &&
+		(db.pinned === undefined ||
+			(Array.isArray(db.pinned) && db.pinned.every(text))) &&
+		(db.cacheLimit === undefined ||
+			(Number.isSafeInteger(db.cacheLimit) && db.cacheLimit >= 0)) &&
+		(db.smartFilter === undefined ||
+			(record(db.smartFilter) &&
+				text(db.smartFilter.query) &&
+				Number.isInteger(db.smartFilter.days) &&
+				Number.isInteger(db.smartFilter.minimum))) &&
 		Array.isArray(db.lists) &&
 		db.lists.length > 0 &&
 		db.lists.every(validList) &&

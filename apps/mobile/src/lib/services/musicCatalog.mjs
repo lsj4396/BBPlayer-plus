@@ -31,7 +31,8 @@ async function metadata(fetch, source, endpoint, params) {
 				'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
 		},
 		credentials: 'omit',
-		signal: AbortSignal.timeout?.(9500),
+		// 总时限覆盖两次读取和重试间隔。
+		signal: AbortSignal.timeout?.(22000),
 	})
 
 	if (!response.ok) throw Error('歌单请求失败 ' + response.status)

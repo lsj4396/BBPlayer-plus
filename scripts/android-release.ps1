@@ -23,7 +23,7 @@ try {
     $env:NODE_ENV='production'
     $env:SENTRY_DISABLE_AUTO_UPLOAD='true'
     $env:APP_VARIANT='fork'
-    $env:VERSION_CODE='21206'
+    $env:VERSION_CODE='21300'
     $env:EXPO_NO_TELEMETRY='1'
     $env:ABI_FILTERS='arm64-v8a'
     if (!(Test-Path 'apps/mobile/android/gradlew.bat')) {
@@ -36,6 +36,8 @@ try {
     $strings = (Resolve-Path -LiteralPath 'apps/mobile/android/app/src/main/res/values/strings.xml').Path
     $old = [IO.File]::ReadAllText($strings)
     $updated = $old -replace '<string name="app_name">(?:My-BBPlayer|BBPlayer-plus)</string>', '<string name="app_name">BBPlayer</string>'
+    $appVersion = (Get-Content apps/mobile/package.json -Raw | ConvertFrom-Json).version
+    $updated = $updated -replace '<string name="expo_runtime_version">[^<]*</string>', ('<string name="expo_runtime_version">' + $appVersion + '</string>')
     if ($updated -ne $old) { [IO.File]::WriteAllText($strings, $updated) }
     & .\apps\mobile\android\gradlew.bat -p apps/mobile/android :app:assembleRelease --max-workers=2 -I "$PSScriptRoot/windows-android.gradle" -I "$PSScriptRoot/android-release.gradle" '-Pkotlin.compiler.execution.strategy=in-process' -PreactNativeArchitectures=arm64-v8a --console=plain
     if ($LASTEXITCODE) { throw 'Android build failed' }

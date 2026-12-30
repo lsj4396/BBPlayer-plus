@@ -189,7 +189,7 @@ export default function GeneralSettingsPage() {
 					/>
 				</View>
 				<View style={styles.settingRow}>
-					<Text>分享今日运行日志</Text>
+					<Text>导出今日脱敏日志</Text>
 					<IconButton
 						icon='share-variant'
 						size={20}

@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
 import {
+	Button,
 	Icon as PaperIcon,
 	Text,
 	TouchableRipple,
@@ -137,6 +138,12 @@ const LocalPlaylistListComponent = memo(() => {
 
 	return (
 		<View style={styles.container}>
+			<Button
+				icon='playlist-music'
+				onPress={() => router.push('/smart')}
+			>
+				智能歌单
+			</Button>
 			<View style={styles.shortcuts}>
 				<TouchableRipple
 					testID='library-liked'

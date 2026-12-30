@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import {
 	Appbar,
+	TextInput,
 	Button,
 	Divider,
 	List,
@@ -66,6 +67,8 @@ async function clearAllCaches() {
 }
 
 export default function StorageSettingsPage() {
+	const [limit, setLimit] = useState('')
+	const [age, setAge] = useState('')
 	const router = useRouter()
 	const split = useSettingsSplit()
 	const colors = useTheme().colors
@@ -130,16 +133,32 @@ export default function StorageSettingsPage() {
 			{
 				key: 'download',
 				label: '下载',
-				description: '已下载的音乐与封面',
+				description: '离线音乐，清理时始终保护',
 				icon: 'download',
 				color: colors.secondary,
 				value: usage.downloadBytes,
 				onPress: () => router.navigate('/downloaded'),
 			},
 			{
+				key: 'covers',
+				label: '离线封面',
+				description: '随下载保留',
+				icon: 'image',
+				color: colors.primaryContainer,
+				value: usage.coverBytes,
+			},
+			{
+				key: 'lyrics',
+				label: '歌词',
+				description: '包含手动匹配，清理时保留',
+				icon: 'text',
+				color: colors.tertiaryContainer,
+				value: usage.lyricBytes,
+			},
+			{
 				key: 'other',
 				label: '其他应用数据',
-				description: '歌单、设置、歌词等持久化数据',
+				description: '歌单、设置等持久化数据',
 				icon: 'database',
 				color: colors.outline,
 				value: usage.otherBytes,
@@ -312,6 +331,68 @@ export default function StorageSettingsPage() {
 								</View>
 							))}
 						</View>
+						<TextInput
+							label='在线播放缓存上限（64 至 16384 MB）'
+							keyboardType='number-pad'
+							value={limit}
+							placeholder={String((usage?.musicCacheMaxBytes ?? 0) / 1048576)}
+							onChangeText={setLimit}
+						/>
+						<TextInput
+							label='清理多少天未使用的音频（留空不按时间清理）'
+							keyboardType='number-pad'
+							value={age}
+							onChangeText={setAge}
+						/>
+						<Button
+							disabled={isClearing || !usage}
+							onPress={() => {
+								const mb = Number(
+									limit || (usage?.musicCacheMaxBytes ?? 0) / 1048576,
+								)
+
+								const days = Number(age)
+
+								if (
+									!Number.isInteger(mb) ||
+									mb < 64 ||
+									mb > 16384 ||
+									!Number.isInteger(days) ||
+									days < 0 ||
+									days > 36500
+								) {
+									toast.error('请检查容量和天数')
+
+									return
+								}
+
+								Alert.alert(
+									'应用缓存设置',
+									'立即清理超限或过期的在线播放缓存，重启后持续使用新上限。下载内容保留。',
+									[
+										{ text: '取消' },
+										{
+											text: '应用',
+											onPress: async () => {
+												setIsClearing(true)
+
+												try {
+													await Orpheus.configurePlaybackCache(mb, days)
+													await refetch()
+													toast.success('已应用，重启后持续使用新上限')
+												} catch (error) {
+													toastAndLogError('设置失败', error, 'StorageSettings')
+												} finally {
+													setIsClearing(false)
+												}
+											},
+										},
+									],
+								)
+							}}
+						>
+							应用并清理
+						</Button>
 						<Button
 							testID='storage-clear-cache'
 							mode='contained-tonal'

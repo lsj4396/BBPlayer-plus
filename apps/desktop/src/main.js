@@ -14,6 +14,7 @@ import { pipeline } from 'node:stream/promises'
 import {
 	app,
 	BrowserWindow,
+	globalShortcut,
 	dialog,
 	ipcMain,
 	nativeImage,
@@ -210,7 +211,91 @@ async function changeDataLocation(reset) {
 	}
 	return dataLocation()
 }
+let mini
+let shortcuts = []
+let miniState = {}
+function registerKeys(keys) {
+	if (
+		!Array.isArray(keys) ||
+		keys.length !== 3 ||
+		keys.some(
+			(key) =>
+				key !== '' &&
+				!/^(?:(?:Ctrl|Alt|Shift|Super)\+){1,3}(?:[A-Z0-9]|Space|Left|Right|Up|Down|F(?:[1-9]|1[0-2]))$/i.test(
+					key,
+				),
+		)
+	)
+		throw Error('格式示例：Ctrl+Alt+P，请使用组合键')
+	function apply(values) {
+		globalShortcut.unregisterAll()
+		values.forEach((key, i) => {
+			if (key && !globalShortcut.register(key, () => emit('key', i)))
+				throw Error('快捷键已被占用：' + key)
+		})
+	}
+	try {
+		apply(keys)
+		shortcuts = keys
+	} catch (error) {
+		apply(shortcuts)
+		throw error
+	}
+}
 const actions = {
+	shortcuts: registerKeys,
+	mini(state) {
+		miniState = state
+		if (mini) return mini.show()
+		mini = localWindow(
+			{
+				width: 340,
+				height: 112,
+				frame: false,
+				resizable: false,
+				alwaysOnTop: true,
+			},
+			'mini.html',
+		)
+		mini.webContents.once('did-finish-load', () =>
+			mini?.webContents.send('event', 'state', miniState),
+		)
+		mini.on('closed', () => {
+			mini = null
+			emit('miniClosed')
+		})
+	},
+	miniState(state) {
+		miniState = state
+		mini?.webContents.send('event', 'state', state)
+	},
+	async diagnostics(events) {
+		const result = await dialog.showSaveDialog(main, {
+			defaultPath: 'BBPlayer-diagnostics.json',
+			filters: [{ name: 'JSON', extensions: ['json'] }],
+		})
+		if (result.canceled) return false
+		writeFileSync(
+			result.filePath,
+			JSON.stringify(
+				{ version: app.getVersion(), platform: process.platform, events },
+				null,
+				2,
+			),
+		)
+		return true
+	},
+	async cacheUsage(items) {
+		return {
+			images: await session.defaultSession.getCacheSize(),
+			files: items.map((t) => {
+				const stat = statSync(cachePath(t), { throwIfNoEntry: false })
+				return { size: stat?.size || 0, date: stat?.mtimeMs || 0 }
+			}),
+		}
+	},
+	clearImages: () => session.defaultSession.clearCache(),
+
 	dataLocation,
 	changeDataLocation,
 	titleContrast(dark) {
@@ -242,10 +327,13 @@ const actions = {
 			track: item.resolved,
 		}
 	},
-	async download(t, quality) {
+	async download(t, quality, replacement) {
 		const target = cachePath(t)
 		if (cached(target)) return
-		const info = await stream(t, quality)
+		const info = await stream(
+			replacement ? { ...t, bvid: replacement, cid: undefined, part: 1 } : t,
+			quality,
+		)
 		const res = await net.fetch(info.url, { headers, credentials: 'omit' })
 		if (
 			res.status !== 200 ||
@@ -407,6 +495,7 @@ else {
 		main?.show()
 		main?.focus()
 	})
+	app.on('will-quit', () => globalShortcut.unregisterAll())
 	app.on('before-quit', (event) => {
 		if (migrating) {
 			event.preventDefault()
@@ -466,6 +555,22 @@ else {
 			) {
 				overlay.setMovable(!args[0])
 				overlay.setResizable(!args[0])
+				return
+			}
+			if (
+				mini &&
+				e.sender === mini.webContents &&
+				e.senderFrame === mini.webContents.mainFrame &&
+				key === 'miniControl'
+			) {
+				const [op] = args
+				if ([0, 1, 2].includes(op)) emit('key', op)
+				if (op === 'pin') {
+					mini.setAlwaysOnTop(!mini.isAlwaysOnTop())
+					return mini.isAlwaysOnTop()
+				}
+				if (op === 'main') main.show()
+				if (op === 'close') mini.close()
 				return
 			}
 			if (!fromMain(e) || !Object.hasOwn(actions, key)) throw Error('未知操作')

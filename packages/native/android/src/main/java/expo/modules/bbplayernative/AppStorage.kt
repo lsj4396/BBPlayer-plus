@@ -46,13 +46,17 @@ object AppStorage {
         // 一次遍历 `dataDir`，按路径归属累加到各个分类，避免对同一棵子树重复扫描。
         var musicCache = 0L
         var runtimeCache = 0L
+        var covers = 0L
+        var lyrics = 0L
         var download = 0L
         var other = 0L
         walkFiles(File(context.applicationInfo.dataDir).toPath()) { path, size ->
             when {
                 path.startsWith(mediaCacheDir) -> musicCache += size
                 path.startsWith(cacheDir) -> runtimeCache += size
-                path.startsWith(downloadDir) || path.startsWith(downloadedCoversDir) ->
+                path.startsWith(downloadedCoversDir) -> covers += size
+                path.startsWith(filesDir.resolve("lyrics")) -> lyrics += size
+                path.startsWith(downloadDir) ->
                     download += size
                 else -> other += size
             }
@@ -61,7 +65,10 @@ object AppStorage {
         return StorageUsage().apply {
             runtimeCacheBytes = runtimeCache
             musicCacheBytes = musicCache
-            musicCacheMaxBytes = MUSIC_CACHE_MAX_BYTES
+            musicCacheMaxBytes = context.getSharedPreferences("bb_cache", Context.MODE_PRIVATE)
+                .getLong("maxBytes", MUSIC_CACHE_MAX_BYTES)
+            coverBytes = covers
+            lyricBytes = lyrics
             downloadBytes = download
             otherBytes = other
             packageBytes = packageSizeOf(context)
@@ -184,6 +191,12 @@ class StorageUsage : Record {
 
     @Field
     var musicCacheMaxBytes: Long = 0
+
+    @Field
+    var coverBytes: Long = 0
+
+    @Field
+    var lyricBytes: Long = 0
 
     @Field
     var downloadBytes: Long = 0

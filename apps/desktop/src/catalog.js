@@ -64,7 +64,10 @@ const tracks = (items) =>
 export async function resolve(t) {
 	if (!/^BV[a-zA-Z0-9]{10}$/.test(t.bvid)) throw Error('无效的 BV 号')
 	if (Number.isSafeInteger(t.cid) && t.cid > 0) return t
-	const info = await unwrap(bili.getVideoDetails(t))
+	const info = await unwrap(bili.getVideoDetails(t)).catch(async (error) => {
+		if (!/超时|fetch failed|请求失败 5/.test(error.message)) throw error
+		return { pages: await unwrap(bili.getPageList(t)) }
+	})
 	const part = Number(t.part || 1)
 	const page =
 		info.pages?.find((p) => p.page === part) ??

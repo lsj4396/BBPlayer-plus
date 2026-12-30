@@ -212,7 +212,8 @@ object DownloadUtil {
      */
     fun playbackCacheKeyOf(uriString: String, quality: String): String {
         val normalized = AudioQualityStore.normalizePreference(quality)
-        return if (normalized == AudioQualityStore.PREF_HIGH) uriString else "$uriString|q=$normalized"
+        val source = GeneralStorage.repairedSource(uriString)?.let { "$uriString|source=$it" } ?: uriString
+        return if (normalized == AudioQualityStore.PREF_HIGH) source else "$source|q=$normalized"
     }
 
     private fun playbackCacheKeyOf(uri: Uri): String =
@@ -569,9 +570,10 @@ object DownloadUtil {
                 val resolveSpan = if (forPlayback) PlaybackTracer.spanForResolve(uri.toString()) else null
                 var resolveStatus = SpanStatus.INTERNAL_ERROR
                 try {
-                    val bvid = uri.getQueryParameter("bvid")
+                    val replacement = GeneralStorage.repairedSource(uri.toString())
+                    val bvid = replacement ?: uri.getQueryParameter("bvid")
                         ?: BilibiliRepository.matchSong(uri, OrpheusConfig.bilibiliCookie, resolveSpan)
-                    val cid = uri.getQueryParameter("cid")?.toLongOrNull()
+                    val cid = if (replacement == null) uri.getQueryParameter("cid")?.toLongOrNull() else null
                     // q 已经是降级后的档位，这里不再按设备能力重新判断，保证和缓存 key 一致
                     val requested = qualityParamOf(requestUri)
                         ?: playableQualityOf(GeneralStorage.getPreferredAudioQuality())

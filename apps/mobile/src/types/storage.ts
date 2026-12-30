@@ -1,4 +1,7 @@
 export interface AppStorageSchema {
+	smartDays: string
+	smartMinimum: string
+	smartQuery: string
 	[key: `discovery:${string}`]: string
 	[key: `discoveryTime:${string}`]: number
 	first_open: boolean

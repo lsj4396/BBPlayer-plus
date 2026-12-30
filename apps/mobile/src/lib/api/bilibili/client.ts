@@ -5,6 +5,7 @@ import { fetch } from 'react-native-nitro-fetch'
 import useAppStore, { serializeCookieObject } from '@/hooks/stores/useAppStore'
 import { BilibiliApiError } from '@/lib/errors/thirdparty/bilibili'
 import { type TraceParent, traceOperationResult } from '@/lib/tracing'
+import { retryRead } from '@/lib/utils/libraryTools'
 
 import { getCsrfToken } from './utils'
 
@@ -148,7 +149,15 @@ export class ApiClient {
 				},
 			},
 			(span) =>
-				ResultAsync.fromPromise(fetch(url, init), toRequestError)
+				ResultAsync.fromPromise(
+					method === 'GET'
+						? retryRead(
+								(signal) => fetch(url, { ...init, signal }),
+								init.signal,
+							)
+						: fetch(url, init),
+					toRequestError,
+				)
 					.andTee((response) => {
 						span.setAttribute('http.response.status_code', response.status)
 					})

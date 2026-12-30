@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'"
+		/>
+		<title>BBPlayer 迷你播放器</title>
+		<style>
+			body {
+				margin: 0;
+				padding: 12px 16px;
+				background: #162236;
+				color: white;
+				font: 14px 'Microsoft YaHei';
+				-webkit-app-region: drag;
+			}
+			header,
+			footer {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+			}
+			footer {
+				margin-top: 12px;
+				justify-content: center;
+			}
+			b {
+				flex: 1;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			button {
+				-webkit-app-region: no-drag;
+				background: #293953;
+				color: white;
+				border: 0;
+				border-radius: 16px;
+				padding: 6px 10px;
+				cursor: pointer;
+			}
+			button:hover,
+			#play {
+				background: #246b66;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<b>BBPlayer</b><button id="pin">已置顶</button
+			><button
+				id="close"
+				aria-label="关闭"
+			>
+				×
+			</button>
+		</header>
+		<footer>
+			<button id="prev">上一首</button><button id="play">播放</button
+			><button id="next">下一首</button><button id="main">主窗口</button>
+		</footer>
+		<script src="mini.js"></script>
+	</body>
+</html>

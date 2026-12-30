@@ -224,6 +224,7 @@ class ExpoOrpheusModule : Module() {
             )
             val map = error.toJsMap().toMutableMap()
             map["platform"] = "android"
+            if (mediaId != null) map["failedId"] = mediaId
             sendEvent("onPlayerError", map)
         }
 
@@ -1230,6 +1231,25 @@ class ExpoOrpheusModule : Module() {
                 false
             )
             CoverDownloadManager.deleteAllCovers(context)
+        }
+
+        AsyncFunction("configurePlaybackCache") Coroutine { mb: Int, days: Int ->
+            val context = cachedAppContext ?: error("Orpheus context unavailable")
+            withContext(Dispatchers.IO) { DownloadCache.configure(context, mb, days) }
+        }
+
+        AsyncFunction("repairSource") Coroutine { id: String, bvid: String ->
+            withPlayerOnMainThread { current ->
+                val item = current.currentMediaItem
+                val uri = item?.let { mediaItemToTrackRecord(it).url }
+                if (item?.mediaId != id || uri == null || !uri.startsWith("orpheus://bilibili?") || current.playerError == null) {
+                    return@withPlayerOnMainThread false
+                }
+                GeneralStorage.replaceSource(uri.toString(), bvid)
+                current.prepare()
+                current.play()
+                true
+            }
         }
 
         AsyncFunction("clearPlaybackCache") Coroutine { ->

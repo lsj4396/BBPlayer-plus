@@ -8,6 +8,7 @@ import {
 	type Provider,
 	type Transport,
 } from '@/lib/services/musicCatalog.mjs'
+import { retryRead } from '@/lib/utils/libraryTools'
 import { storage } from '@/utils/mmkv'
 
 export const platforms = [
@@ -22,26 +23,24 @@ export const platformFor = (id?: string) =>
 export function transport(signal: AbortSignal): Transport {
 	return async (url, options) => {
 		if (signal.aborted) throw Error('已取消')
-		const controller = new AbortController()
-		const abort = () => controller.abort()
-		signal.addEventListener('abort', abort)
-		const timer = setTimeout(abort, 10000)
 
-		try {
-			const response = await fetch(url, {
-				headers: options.headers,
-				credentials: 'omit',
-				signal: controller.signal,
-			})
+		return retryRead(
+			async (current) => {
+				const response = await fetch(url, {
+					headers: options.headers,
+					credentials: 'omit',
+					signal: current,
+				})
 
-			if (!response.ok) throw Error('平台请求失败 ' + response.status)
-			const data: object = await response.json()
+				if (!response.ok)
+					return { ok: false, status: response.status, json: async () => ({}) }
+				const data: object = await response.json()
 
-			return { ok: true, status: response.status, json: async () => data }
-		} finally {
-			clearTimeout(timer)
-			signal.removeEventListener('abort', abort)
-		}
+				return { ok: true, status: response.status, json: async () => data }
+			},
+			signal,
+			10000,
+		)
 	}
 }
 

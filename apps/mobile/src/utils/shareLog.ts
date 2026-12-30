@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 
+import { diagnosticKind } from '@/lib/utils/libraryTools'
 import { flushLogs } from '@/utils/log'
 
 /**
@@ -20,7 +21,33 @@ export async function shareTodayLogFile(): Promise<boolean> {
 
 	if (!file.exists) return false
 
-	await Sharing.shareAsync(file.uri)
+	const counts: Record<string, number> = {}
+	const recent: { time: string; kind: string }[] = []
+
+	for (const line of (await file.text()).split(/\r?\n/)) {
+		if (!line) continue
+		const kind = diagnosticKind(line)
+		counts[kind] = (counts[kind] ?? 0) + 1
+
+		if (kind !== 'other') {
+			const time =
+				line.match(/^(?:\d{4}-\d{2}-\d{2}T)?(\d{2}:\d{2}:\d{2})/)?.[1] ?? ''
+
+			recent.push({ time, kind })
+
+			if (recent.length > 200) recent.shift()
+		}
+	}
+
+	const report = new FileSystem.File(
+		FileSystem.Paths.cache,
+		'BBPlayer-diagnostics.json',
+	)
+
+	await report.write(
+		JSON.stringify({ date: dateString, counts, recent }, null, 2),
+	)
+	await Sharing.shareAsync(report.uri)
 
 	return true
 }
